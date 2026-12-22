@@ -10,6 +10,17 @@ public static class ReglasCita
     public const int DuracionMaxima = 120;
     public const int Intervalo = 15;
 
+    /// <summary>Límite técnico: sin él, sumar minutos al 31-12-9999 desborda la fecha y la API responde 500.</summary>
+    public const int AnioMaximo = 2100;
+
+    public static void ValidarAnio(int anio)
+    {
+        if (anio > AnioMaximo)
+        {
+            throw new ReglaNegocioException($"La fecha no puede ser posterior al año {AnioMaximo}.");
+        }
+    }
+
     public static void ValidarDuracion(int minutos)
     {
         if (minutos < DuracionMinima || minutos > DuracionMaxima || minutos % Intervalo != 0)
@@ -75,6 +86,14 @@ public static class ReglasCita
         if (bloques.Any(b => b.HoraFin <= b.HoraInicio))
         {
             throw new ReglaNegocioException("En cada bloque, la hora de fin debe ser posterior a la de inicio.");
+        }
+
+        // Las citas empiezan en múltiplos de 15 minutos: un bloque desde las 8:10 ofrecería
+        // horas (8:10, 8:25…) que después no se podrían reservar.
+        var intervalo = TimeSpan.FromMinutes(Intervalo).Ticks;
+        if (bloques.Any(b => b.HoraInicio.Ticks % intervalo != 0 || b.HoraFin.Ticks % intervalo != 0))
+        {
+            throw new ReglaNegocioException($"Los bloques deben empezar y terminar en múltiplos de {Intervalo} minutos.");
         }
 
         foreach (var dia in bloques.GroupBy(b => b.Dia))

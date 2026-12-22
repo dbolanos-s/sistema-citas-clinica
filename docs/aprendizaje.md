@@ -19,6 +19,10 @@ Esta guía explica cada hito con lo que ya conoces (Django REST Framework, React
 | Context | Servicio con `providedIn: 'root'` |
 | `props` y callbacks | `input()` y `output()` |
 | `pip` / `npm` | NuGet / `npm` |
+| `pytest`, `assert`, `pytest.raises` | xUnit, `Assert.Equal`, `Assert.Throws` |
+| `@pytest.mark.parametrize` | `[Theory]` con `[InlineData]` |
+| Fixture de función / de sesión | Constructor de la clase / `ICollectionFixture` |
+| `APIClient` de DRF | `WebApplicationFactory` |
 
 ---
 
@@ -115,7 +119,7 @@ El bloqueo es por médico: reservas con médicos distintos no se esperan entre s
 
 **Qué se hizo.** Un script envía solicitudes reales y compara cada respuesta con la esperada: 401, 403, reglas y reservas simultáneas.
 
-**Por qué.** Las pruebas xUnit usan una base en memoria: son rápidas, pero no pueden demostrar que el bloqueo de SQL Server funciona ni que los permisos están bien puestos. Cada tipo de prueba responde una pregunta distinta. La suite completa será otro proyecto.
+**Por qué.** Las pruebas xUnit usan una base en memoria: son rápidas, pero no pueden demostrar que el bloqueo de SQL Server funciona ni que los permisos están bien puestos. Cada tipo de prueba responde una pregunta distinta. La suite completa está en los hitos 8 a 13.
 
 **Lee:** `scripts/verificar-api.mjs`, `backend/tests/SistemaCitas.Tests/Dobles.cs`.
 
@@ -159,8 +163,156 @@ El bloqueo es por médico: reservas con médicos distintos no se esperan entre s
 
 **Preguntas de entrevista**
 
-1. *¿Qué mejorarías?* Un usuario de base con permisos mínimos, registro de quién lee cada historial, token en cookie `HttpOnly` y las pruebas de integración.
+1. *¿Qué mejorarías?* Un usuario de base con permisos mínimos, registro de quién lee cada historial y token en cookie `HttpOnly`.
 2. *¿Usaste IA?* Sí. Sé sincera: di qué generó la herramienta, qué revisaste y qué programaste tú. Prepárate para explicar cualquier archivo.
 3. *¿Por qué un solo proyecto de API y no varios?* Las capas están separadas por carpetas. Varios proyectos harían que el compilador vigile las dependencias, pero para este tamaño era ceremonia de más.
 
 **Tu turno.** Graba para ti una explicación de cinco minutos del hito 4, sin leer. Donde te trabes, vuelve al código.
+
+---
+
+# Suite de pruebas
+
+Cómo ejecutar cada nivel, qué cubre y qué cifras dio está en [pruebas.md](pruebas.md). Aquí está el porqué.
+
+## Hito 8. Pruebas unitarias
+
+**Qué se hizo.** Pasaron de 29 a 93 y ahora cubren los cinco servicios. Usan listas en memoria en lugar de la base, y un reloj que fija la prueba.
+
+**Por qué.** Son las más baratas: todas juntas tardan unos segundos. Por eso los casos límite van aquí. Casi todos los errores viven en los bordes: ¿una cita que empieza *justo ahora* se puede cancelar? ¿Un rango de *exactamente* 92 días es válido?
+
+En xUnit, cada prueba crea una instancia nueva de la clase. El constructor hace el papel de un fixture de pytest: nada pasa de una prueba a otra.
+
+**Dos errores reales que encontraron**
+
+| Error | Por qué pasaba |
+|---|---|
+| Entre las 19:00 y la medianoche se aceptaba una fecha de nacimiento de mañana | "Hoy" se calculaba en UTC, que ya iba un día adelante |
+| Con un horario desde las 8:10, la agenda ofrecía horas imposibles de reservar | Las citas empiezan en múltiplos de 15 minutos, pero los horarios no tenían esa regla |
+
+**Lee:** `Dobles.cs` (clases `RelojFijo` y `BaseEnMemoria`), `CitaServiceTests.cs`, `MedicoServiceTests.cs`, y los dos commits que empiezan con "Corrige la fecha" y "Rechaza horarios".
+
+**Preguntas de entrevista**
+
+1. *¿Qué pruebas primero?* Lo que duele si falla: reglas de negocio y permisos. Después, los límites de cada regla.
+2. *¿Qué es un doble de prueba?* Un sustituto de una dependencia. `BaseEnMemoria` es un *fake*: funciona de verdad, pero de forma simplificada. Un *mock* solo comprueba qué llamadas recibió.
+3. *¿Qué riesgo tienen los dobles?* Que se comporten distinto que lo real. Aquí la base en memoria no tiene índices ni bloqueos, así que hacen falta pruebas de integración.
+4. *¿Cómo pruebas algo que depende de la hora?* Se inyecta el reloj. Así se puede probar qué pasa a las 20:00 a cualquier hora del día.
+5. *¿Qué significa Arrange, Act, Assert?* Preparar, ejecutar y comprobar. Es el orden de cada prueba.
+
+**Tu turno.** Decide si una cita debería poder cancelarse hasta 2 horas antes, y no hasta el último minuto. Escribe primero las pruebas del límite (2 horas exactas, y un minuto menos), mira cómo fallan y luego cambia la regla.
+
+---
+
+## Hito 9. Pruebas de integración
+
+**Qué se hizo.** La API completa funciona en memoria, conectada a un SQL Server que se crea en Docker para las pruebas y se borra al terminar.
+
+**Por qué.** EF Core ofrece una base en memoria, pero no ejecuta SQL ni tiene restricciones, transacciones o bloqueos. Una prueba de concurrencia pasaría sin demostrar nada.
+
+Dos ideas que vale la pena explicar en una entrevista:
+
+- **Las rutas se leen de la propia API.** `LaMatrizIncluyeTodasLasRutas` falla si alguien agrega una ruta y no decide qué rol puede usarla. La prueba del 401 también recorre todas.
+- **Nunca toca tu base de desarrollo.** El entorno se llama `Pruebas`, así que no lee tus user-secrets. Si faltara la conexión, fallaría.
+
+**El error real que encontró.** Una fecha del año 9999 o un bloque de horario vacío provocaban un error 500. Ahora responden 422.
+
+**Lee:** `ApiDePrueba.cs`, `PruebaDeApi.cs`, `SeguridadTests.cs`, `ConcurrenciaTests.cs`, `BaseDeDatosTests.cs`.
+
+**Preguntas de entrevista**
+
+1. *¿Por qué Testcontainers y no una base compartida?* Cada ejecución empieza limpia, elige un puerto libre y no depende de qué dejó otra persona. Funciona igual en tu equipo y en GitHub Actions.
+2. *¿Cómo evitas que unas pruebas afecten a otras?* Cada una crea sus propios médicos y pacientes. No hace falta borrar nada entre ellas.
+3. *¿Cómo pruebas la doble reserva?* Con ocho solicitudes simultáneas que se solapan pero empiezan a horas distintas. Así el índice único no puede ayudar, y solo pasa una si el bloqueo funciona.
+4. *¿Por qué al escribir se espera un 400 si el rol sí tiene permiso?* Se envía un cuerpo vacío. El permiso se revisa antes que los datos: 403 significa "no puedes" y 400, "puedes, pero faltan datos". Así se prueba el permiso sin cambiar nada.
+5. *¿Qué comprueba `HasPendingModelChanges`?* Que nadie cambió las entidades sin crear la migración. Es como `makemigrations --check` en Django.
+
+**Tu turno.** Agrega la ruta `GET /api/pacientes/{id}/citas`. Antes de escribir la prueba, ejecuta la suite y mira qué prueba te avisa que falta decidir los permisos.
+
+---
+
+## Hito 10. Pruebas de API con Postman y Newman
+
+**Qué se hizo.** Una colección de 32 solicitudes con sus comprobaciones. Se usa en Postman con clics, o en la terminal con Newman.
+
+**Por qué, si ya hay integración.** Esta prueba la API **desde fuera**: el programa compilado, por la red, sin conocer su código. También sirve de documentación: otra persona la importa y ve cómo se usa la API.
+
+Cada solicitud guarda en variables lo que necesita la siguiente (el token, el paciente, la cita). El archivo de entorno no contiene la contraseña: la escribes tú o la pasa el script.
+
+**Lee:** `pruebas/api/citas.postman_collection.json` (mejor desde Postman) y la función `conApi` de `scripts/pruebas.mjs`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué diferencia hay entre Postman y Newman?* Postman es la aplicación con ventanas; Newman ejecuta la misma colección en la terminal, y por eso sirve en un pipeline.
+2. *¿Cómo manejas los secretos en una colección?* Con una variable de tipo secreto, vacía en el repositorio. El valor llega al ejecutar.
+3. *¿Qué desventaja tiene encadenar solicitudes?* Si falla una, fallan las siguientes, y hay que mirar la primera. A cambio, recorre un caso real de principio a fin.
+
+**Tu turno.** Importa la colección en Postman y agrega una solicitud: reprogramar una cita cancelada debe responder 409. Decide en qué carpeta va y expórtala al repositorio.
+
+---
+
+## Hito 11. Pruebas de interfaz con Playwright
+
+**Qué se hizo.** 36 pruebas en un navegador real: ingreso, reservar, reprogramar, cancelar, qué ve cada rol y una revisión automática de accesibilidad con axe.
+
+**Por qué.** Son las únicas que ven lo mismo que una persona. También son las más lentas, así que cubren los recorridos importantes y dejan los casos límite a las unitarias.
+
+**Las tres reglas para que no sean inestables**
+
+1. **Selectores accesibles.** `getByRole('button', { name: 'Reservar cita' })` busca como un lector de pantalla. Si cambias una clase de CSS, la prueba sigue; si rompes la accesibilidad, falla.
+2. **Sin esperas fijas.** `expect(...).toBeVisible()` reintenta hasta que se cumple. Un `sleep(2)` es lento cuando sobra y falla cuando no alcanza.
+3. **Datos propios.** Cada prueba usa un paciente nuevo y un día distinto de la agenda.
+
+Los reintentos están desactivados a propósito: esconderían una prueba inestable.
+
+**Lee:** `pruebas/interfaz/apoyo.ts`, `citas.spec.ts`, `roles.spec.ts`, `accesibilidad.spec.ts`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué es una prueba inestable (flaky)?* Una que a veces pasa y a veces falla sin que cambie el código. Es peligrosa porque el equipo aprende a ignorar los fallos.
+2. *¿Por qué preparas datos con la API y no con clics?* Es más rápido, y si la prueba de cancelar falla sé que el problema está en cancelar, no en reservar.
+3. *¿Con axe basta para decir que es accesible?* No. Solo detecta lo que se puede medir, como el contraste o una etiqueta que falta. No sabe si el orden de lectura tiene sentido. Falta una revisión manual.
+4. *¿Cómo investigas un fallo que solo ocurre en CI?* Descargo el artefacto y abro la traza de Playwright: muestra la pantalla, la red y la consola en cada paso.
+
+**Tu turno.** Ejecuta `node scripts/pruebas.mjs interfaz --ui` y mira las pruebas paso a paso. Después escribe una: el administrador agrega una franja al horario de un médico y, al volver a abrirlo, sigue ahí. Usa un médico creado por la prueba para no cambiar los demás.
+
+---
+
+## Hito 12. Cobertura, sin engañarse
+
+**Qué se hizo.** Se mide qué líneas y ramas ejecutan las pruebas. La suite falla si los servicios bajan del 70 % con las unitarias.
+
+**Por qué con cuidado.** La primera medición decía 100 %, y era falsa. La configuración excluía el código "generado por el compilador", y C# marca así los métodos `async`: justo casi toda la lógica. Al corregirla, pasó de medir 423 líneas a medir 997. **Desconfía de una cifra demasiado buena.**
+
+La cobertura dice qué código *no* está probado. No dice que el resto esté *bien* probado: una prueba sin `Assert` también suma. Por eso además se introdujeron fallos a propósito; los resultados están en [pruebas.md](pruebas.md).
+
+**Lee:** `backend/tests/cobertura.runsettings` y abre `resultados/cobertura/index.html` después de ejecutar la suite.
+
+**Preguntas de entrevista**
+
+1. *¿Qué diferencia hay entre cobertura de líneas y de ramas?* En `if (a) b();` una sola prueba cubre todas las líneas. Para cubrir las dos ramas hace falta también el caso en que `a` es falso.
+2. *¿Conviene exigir 100 %?* No. Empuja a escribir pruebas sin valor. Es mejor una meta razonable y revisar a mano lo que queda fuera.
+3. *¿Qué son las pruebas de mutación?* Se cambia el código a propósito y se mira si alguna prueba falla. Mide la calidad de las pruebas, no la cantidad. Aquí se hizo a mano; Stryker lo automatiza.
+
+**Tu turno.** En `ReglasCita.SeSolapan` cambia un `<` por `<=`. Antes de ejecutar, predice qué pruebas fallarán. Ejecuta, compara y deshaz el cambio con `git checkout`.
+
+---
+
+## Hito 13. GitHub Actions
+
+**Qué se hizo.** Un flujo ejecuta todo en cada pull request y en `main`, y guarda los reportes. Un trabajo final, *Control de calidad*, solo pasa si pasaron todos los demás.
+
+**Por qué un control final.** El futuro despliegue dependerá de un solo nombre. Si mañana se agrega otro nivel de pruebas, solo hay que sumarlo a la lista del control.
+
+Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el control se *omite*, y GitHub da por buena una comprobación omitida.
+
+**Lee:** `.github/workflows/pruebas.yml`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué diferencia hay entre integración continua y despliegue continuo?* La primera comprueba cada cambio de forma automática. La segunda, además, lo publica. Aquí solo está la primera.
+2. *¿Por qué los trabajos van en paralelo?* Son independientes, cada uno en su propia máquina. El tiempo total se acerca al del más lento, no a la suma.
+3. *¿Por qué `permissions: contents: read`?* Mínimo privilegio. Si una dependencia fuera maliciosa, no podría escribir en el repositorio.
+4. *¿Por qué CI usa los mismos comandos que tu equipo?* Para poder reproducir un fallo sin adivinar. El YAML solo prepara la máquina y llama al script.
+
+**Tu turno.** Cuando la rama esté en GitHub, rompe una prueba a propósito en otra rama, abre un pull request y mira cómo queda. Descarga el reporte, encuentra el fallo solo con él y cierra el pull request sin fusionarlo.

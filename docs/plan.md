@@ -1,5 +1,7 @@
 # Plan: Sistema de citas y gestión clínica
 
+> Plan de la primera versión. La suite de pruebas, que aquí figura como etapa posterior, ya existe: ver [pruebas.md](pruebas.md).
+
 ## Problema y objetivo
 
 Las clínicas pequeñas agendan en hojas de cálculo: hay citas duplicadas y cualquiera puede leer la historia clínica. Esta primera versión ofrece una agenda que impide solapamientos y un acceso a los datos según el rol. Funciona en local y solo con datos ficticios.

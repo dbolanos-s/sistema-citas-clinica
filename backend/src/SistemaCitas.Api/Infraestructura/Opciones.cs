@@ -12,6 +12,13 @@ public class OpcionesJwt
     [Range(5, 1440)] public int DuracionMinutos { get; set; } = 60;
 }
 
+/// <summary>Sección "Seguridad".</summary>
+public class OpcionesSeguridad
+{
+    /// <summary>Por dirección IP. Las pruebas de interfaz lo suben, porque ingresan muchas veces desde una sola.</summary>
+    [Range(1, 10_000)] public int IntentosLoginPorMinuto { get; set; } = 10;
+}
+
 /// <summary>Sección "Clinica".</summary>
 public class OpcionesClinica
 {

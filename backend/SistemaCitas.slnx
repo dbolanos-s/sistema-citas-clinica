@@ -4,5 +4,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SistemaCitas.Tests/SistemaCitas.Tests.csproj" />
+    <Project Path="tests/SistemaCitas.Tests.Integracion/SistemaCitas.Tests.Integracion.csproj" />
   </Folder>
 </Solution>

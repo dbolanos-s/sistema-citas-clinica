@@ -78,6 +78,12 @@ public class MedicoService(
     /// <summary>Reemplaza la semana completa. No permite dejar citas futuras fuera del horario.</summary>
     public Task<List<BloqueHorarioDto>> GuardarHorariosAsync(int id, GuardarHorariosDto datos, CancellationToken ct)
     {
+        // Las anotaciones validan cada bloque, pero no detectan un null dentro de la lista.
+        if (datos.Bloques.Any(b => b is null))
+        {
+            throw new ReglaNegocioException("La lista de bloques contiene un elemento vacío.");
+        }
+
         var nuevos = datos.Bloques.Select(b => new HorarioAtencion
         {
             Dia = (DayOfWeek)b.Dia!.Value,
@@ -111,6 +117,7 @@ public class MedicoService(
         int id, DateOnly fecha, int duracion, int? excluirCitaId, CancellationToken ct)
     {
         ReglasCita.ValidarDuracion(duracion);
+        ReglasCita.ValidarAnio(fecha.Year);
         var medico = await BuscarAsync(id, ct);
         if (!medico.Usuario.Activo)
         {
