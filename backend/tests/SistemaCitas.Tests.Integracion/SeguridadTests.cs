@@ -118,6 +118,27 @@ public class AutenticacionTests(ServidorSql servidor) : PruebaDeApi(servidor)
     }
 }
 
+public class ErrorInternoTests
+{
+    /// <summary>Los detalles (servidor, consulta, pila) van al registro. Quien llama solo ve un mensaje genérico.</summary>
+    [Fact]
+    public async Task UnaBaseCaidaResponde500SinRevelarDetalles()
+    {
+        const string sinServidor = "Server=127.0.0.1,1;Database=Secreta;User Id=sa;Password=x;Connect Timeout=1;ConnectRetryCount=0;TrustServerCertificate=True";
+        await using var api = new ApiDePrueba(sinServidor);
+        using var cliente = api.CreateClient();
+
+        var respuesta = await cliente.PostAsJsonAsync("api/auth/login", new { correo = "a@example.com", contrasena = "x" });
+        var cuerpo = await respuesta.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
+        Assert.Contains("Ocurri", cuerpo);
+        Assert.DoesNotContain("Secreta", cuerpo);
+        Assert.DoesNotContain("Sql", cuerpo);
+        Assert.DoesNotContain("127.0.0.1", cuerpo);
+    }
+}
+
 /// <summary>¿Tienes permiso? La tabla del README, comprobada con solicitudes reales.</summary>
 public class PermisosPorRolTests(ServidorSql servidor) : PruebaDeApi(servidor)
 {
