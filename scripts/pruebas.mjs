@@ -212,7 +212,7 @@ const niveles = {
     console.log('\nCobertura (líneas | ramas)');
     for (const [titulo, m] of [['Servicios, solo unitarias', soloUnitarias.servicios], ['Servicios, con integración', ambas.servicios],
       ['Toda la API, solo unitarias', soloUnitarias.total], ['Toda la API, con integración', ambas.total]]) {
-      console.log(`  ${titulo.padEnd(30)} ${m.lineas.toFixed(1)} % | ${m.ramas.toFixed(1)} %`);
+      console.log(`  ${titulo.padEnd(30)} ${sinRedondear(m.lineas)} % | ${sinRedondear(m.ramas)} %`);
     }
     const cumple = soloUnitarias.servicios.lineas >= META_SERVICIOS;
     console.log(`Meta: ${META_SERVICIOS} % de líneas en servicios con pruebas unitarias. ${cumple ? 'Se cumple.' : 'NO se cumple.'}`);
@@ -225,6 +225,9 @@ function buscarCobertura(nivel) {
   const archivo = existsSync(carpeta) && readdirSync(carpeta, { recursive: true }).find((f) => f.endsWith('coverage.cobertura.xml'));
   return archivo ? join(carpeta, archivo) : null;
 }
+
+/** Un decimal, siempre hacia abajo: 99,97 no se informa como 100. */
+const sinRedondear = (n) => (Math.floor(n * 10) / 10).toFixed(1);
 
 /** Suma líneas y ramas del total y de las clases del espacio de nombres Servicios. */
 function medir(resumen) {
