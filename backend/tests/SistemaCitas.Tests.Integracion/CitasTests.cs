@@ -59,6 +59,23 @@ public class CitasTests(ServidorSql servidor) : PruebaDeApi(servidor)
         }
     }
 
+    /// <summary>
+    /// La regla del solape está escrita dos veces: en C# y en la consulta SQL. Las unitarias solo ven la
+    /// primera. Aquí se comprueba que la segunda también acepta citas seguidas, sin huecos ni choques.
+    /// </summary>
+    [Fact]
+    public async Task DosCitasPuedenSerConsecutivas()
+    {
+        var (medico, paciente) = (await CrearMedicoAsync(), await CrearPacienteAsync());
+        await CrearCitaAsync(medico, paciente, Lunes(9)); // de 9:00 a 9:30
+        using var recepcion = await ComoRecepcionAsync();
+
+        foreach (var inicio in new[] { Lunes(8, 30), Lunes(9, 30) })
+        {
+            Assert.Equal(HttpStatusCode.Created, (await recepcion.PostAsJsonAsync("api/citas", DatosDeCita(medico, paciente, inicio))).StatusCode);
+        }
+    }
+
     [Fact]
     public async Task UnHorarioNoPuedeDejarCitasFueraNiUnMedicoConCitasDesactivarse()
     {
