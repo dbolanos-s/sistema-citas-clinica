@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SistemaCitas.Api/SistemaCitas.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SistemaCitas.Tests/SistemaCitas.Tests.csproj" />
+  </Folder>
+</Solution>
