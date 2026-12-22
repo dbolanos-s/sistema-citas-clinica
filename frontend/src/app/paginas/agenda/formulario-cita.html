@@ -1,0 +1,90 @@
+<app-dialogo [titulo]="titulo()" (cerrado)="cerrado.emit()">
+  <form (submit)="guardar($event)" novalidate>
+    @if (cita(); as actual) {
+      <p>{{ actual.paciente }} con {{ actual.medico }}. Ahora está a las {{ hora(actual.inicio) }}.</p>
+    } @else {
+      <label>
+        Médico
+        <select (change)="medicoId.set(+$any($event.target).value || null)">
+          <option value="">Elige un médico</option>
+          @for (m of medicos.datos(); track m.id) {
+            <option [value]="m.id">{{ m.nombreCompleto }} ({{ m.especialidad }})</option>
+          }
+        </select>
+      </label>
+      @if (medicos.error()) {
+        <p class="error" role="alert">{{ medicos.error() }}</p>
+      }
+
+      <div class="par">
+        <label>
+          Buscar paciente
+          <input type="search" placeholder="Nombre o cédula" (input)="alEscribir($any($event.target).value)" />
+        </label>
+        <label>
+          Paciente
+          <select (change)="pacienteId.set(+$any($event.target).value || null)">
+            <option value="" [selected]="!pacienteId()">{{ pacientes.datos()?.length === 0 ? 'Sin resultados' : 'Elige un paciente' }}</option>
+            @for (p of pacientes.datos(); track p.id) {
+              <option [value]="p.id" [selected]="p.id === pacienteId()">{{ p.apellidos }}, {{ p.nombres }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (pacientes.error()) {
+        <p class="error" role="alert">{{ pacientes.error() }}</p>
+      }
+    }
+
+    <div class="par">
+      <label>
+        Fecha
+        <input type="date" [min]="hoy" [value]="fecha()" (change)="fecha.set($any($event.target).value)" />
+      </label>
+      <label>
+        Duración
+        <select (change)="duracion.set(+$any($event.target).value)">
+          @for (d of duraciones; track d) {
+            <option [value]="d" [selected]="d === duracion()">{{ d }} minutos</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>Hora disponible</legend>
+      @if (!medicoId()) {
+        <p class="ayuda">Elige un médico para ver sus horas libres.</p>
+      } @else if (espacios.cargando()) {
+        <p class="ayuda" role="status">Buscando horas libres…</p>
+      } @else if (espacios.error()) {
+        <p class="error" role="alert">{{ espacios.error() }}</p>
+      } @else {
+        <div class="horas">
+          @for (e of espacios.datos(); track e.inicio) {
+            <label>
+              <input type="radio" name="inicio" [value]="e.inicio" [checked]="e.inicio === inicio()" (change)="inicio.set(e.inicio)" />
+              <span>{{ hora(e.inicio) }}</span>
+            </label>
+          } @empty {
+            <p class="ayuda">No hay horas libres con esa duración. Prueba otra fecha u otra duración.</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    @if (!cita()) {
+      <label>
+        Motivo
+        <input type="text" maxlength="300" (input)="motivo.set($any($event.target).value)" />
+      </label>
+    }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <div class="acciones">
+      <button type="button" class="boton-claro" (click)="cerrado.emit()">Volver</button>
+      <button type="submit" class="boton" [disabled]="enviando()">{{ enviando() ? 'Guardando…' : titulo() }}</button>
+    </div>
+  </form>
+</app-dialogo>
