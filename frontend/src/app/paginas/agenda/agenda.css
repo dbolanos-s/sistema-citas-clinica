@@ -1,0 +1,101 @@
+/* La agenda dibuja el día a escala: cada fila son 15 minutos. */
+.agenda {
+  --alto-fila: 1.6rem;
+  display: grid;
+  grid-template-columns: 3.5rem repeat(var(--columnas), minmax(13rem, 1fr));
+  gap: 0 0.75rem;
+  overflow-x: auto;
+  transition: opacity 0.15s;
+}
+.actualizando { opacity: 0.55; }
+
+.regla { padding-top: 4rem; }
+.regla span {
+  display: block;
+  height: calc(var(--alto-fila) * 4);
+  text-align: right;
+  font-size: 0.875rem;
+  color: var(--texto-suave);
+  transform: translateY(-0.7em);
+}
+
+section > header { height: 4rem; }
+section > header h2 { font-size: 1.0625rem; margin: 0; }
+section > header p { margin: 0; color: var(--texto-suave); font-size: 0.9375rem; }
+
+.dia {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--filas), var(--alto-fila));
+  background: var(--cerrado);
+  border-radius: 4px;
+}
+.dia > * { grid-column: 1; }
+
+/* Las horas de atención son blancas, con una línea por hora. */
+.bloque {
+  background: repeating-linear-gradient(to bottom, var(--linea) 0 1px, var(--papel) 1px calc(var(--alto-fila) * 4));
+}
+
+.sin-atencion, .sin-citas {
+  grid-row: 1 / span 4;
+  max-width: none;
+  align-self: center;
+  text-align: center;
+  margin: 0;
+  color: var(--texto-suave);
+  z-index: 1;
+}
+
+.cita {
+  z-index: 1;
+  margin: 1px 4px 1px 0;
+  padding: 0.2rem 0.6rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  font: inherit;
+  line-height: 1.25;
+  color: #fff;
+  background: var(--petroleo);
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+}
+.cita:hover { background: var(--petroleo-oscuro); }
+.cita > * { flex-shrink: 0; max-width: 100%; }
+.cita span { font-size: 0.875rem; }
+.cita strong, .cita .motivo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cita .cuando { font-variant-numeric: tabular-nums; }
+.cita.corta { flex-direction: row; gap: 0.5rem; padding-block: 0; align-items: center; }
+.cita.sin-motivo .motivo { display: none; }
+.cita.atendida { background: var(--atendida); color: var(--texto); }
+.cita.atendida:hover { background: #b5ccc6; }
+
+.ahora {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--guayacan);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.canceladas { margin-top: 2rem; }
+.canceladas h2 { font-size: 1.0625rem; }
+.canceladas ul { list-style: none; padding: 0; margin: 0; }
+
+/* En el teléfono, la escala estorba: cada médico pasa a ser una lista. */
+@media (max-width: 720px) {
+  .agenda { display: block; }
+  .regla, .ahora { display: none; }
+  section + section { margin-top: 1.5rem; }
+  section > header { height: auto; margin-bottom: 0.5rem; }
+  .dia { display: flex; flex-direction: column; gap: 0.5rem; background: none; }
+  .bloque { background: none; }
+  .bloque .solo-lector { position: static; width: auto; height: auto; clip-path: none; color: var(--texto-suave); }
+  .cita, .cita.corta { flex-direction: column; align-items: stretch; margin: 0; padding: 0.6rem 0.8rem; border-radius: 6px; }
+  .cita.sin-motivo .motivo { display: block; }
+  .sin-atencion, .sin-citas { text-align: left; align-self: start; }
+}

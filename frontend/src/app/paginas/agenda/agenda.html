@@ -1,0 +1,90 @@
+<div class="encabezado">
+  <h1>{{ titulo() }}</h1>
+  <div class="controles">
+    <button type="button" class="boton-claro" (click)="mover(-1)" aria-label="Día anterior">‹</button>
+    <button type="button" class="boton-claro" (click)="irAHoy()" [disabled]="esHoy()">Hoy</button>
+    <button type="button" class="boton-claro" (click)="mover(1)" aria-label="Día siguiente">›</button>
+    <input type="date" aria-label="Ir a una fecha" [value]="fecha()" (change)="elegirFecha($any($event.target).value)" />
+    @if (sesion.gestionaCitas()) {
+      <button type="button" class="boton" (click)="formulario.set({})">Reservar cita</button>
+    }
+  </div>
+</div>
+
+@if (equipo.error() || citas.error(); as error) {
+  <div class="error" role="alert">
+    <p>{{ error }}</p>
+    <button type="button" class="boton-claro" (click)="cargarEquipo(); cargarCitas()">Reintentar</button>
+  </div>
+} @else if (!equipo.datos() || !citas.datos()) {
+  <p class="cargando" role="status">Cargando la agenda…</p>
+} @else if (columnas().length === 0) {
+  <p class="vacio">Aún no hay médicos registrados.</p>
+} @else {
+  <div class="agenda" [class.actualizando]="citas.cargando()" [style.--filas]="totalFilas()" [style.--columnas]="columnas().length">
+    <div class="regla" aria-hidden="true">
+      @for (h of horas(); track h) {
+        <span>{{ h }}:00</span>
+      }
+    </div>
+
+    @for (columna of columnas(); track columna.medico.id) {
+      <section [attr.aria-labelledby]="'medico-' + columna.medico.id">
+        <header>
+          <h2 [id]="'medico-' + columna.medico.id">{{ columna.medico.nombreCompleto }}</h2>
+          <p>{{ columna.medico.especialidad }}</p>
+        </header>
+        <div class="dia">
+          @for (bloque of columna.bloques; track bloque.filas) {
+            <div class="bloque" [style.grid-row]="bloque.filas"><span class="solo-lector">Atiende de {{ bloque.texto }}</span></div>
+          } @empty {
+            <p class="sin-atencion">No atiende este día</p>
+          }
+          @for (item of columna.citas; track item.cita.id) {
+            <button
+              type="button"
+              class="cita"
+              [class.atendida]="item.cita.estado === 'Atendida'"
+              [class.corta]="item.corta"
+              [class.sin-motivo]="item.sinMotivo"
+              [style.grid-row]="item.filas"
+              (click)="seleccionada.set(item.cita)"
+            >
+              <span class="cuando">{{ hora(item.cita.inicio) }} a {{ hora(item.cita.fin) }}</span>
+              <strong>{{ item.cita.paciente }}</strong>
+              <span class="motivo">{{ item.cita.estado === 'Atendida' ? 'Atendida: ' : '' }}{{ item.cita.motivo }}</span>
+            </button>
+          }
+          @if (columna.bloques.length > 0 && columna.citas.length === 0) {
+            <p class="sin-citas">Sin citas este día</p>
+          }
+          @if (lineaAhora(); as posicion) {
+            <div class="ahora" [style.top.%]="posicion" aria-hidden="true"></div>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (canceladas().length > 0) {
+    <section class="canceladas">
+      <h2>Canceladas este día</h2>
+      <ul>
+        @for (cita of canceladas(); track cita.id) {
+          <li>
+            <button type="button" class="enlace" (click)="seleccionada.set(cita)">
+              {{ hora(cita.inicio) }}, {{ cita.paciente }} con {{ cita.medico }}
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}
+
+@if (seleccionada(); as cita) {
+  <app-detalle-cita [cita]="cita" (cerrado)="seleccionada.set(null)" (reprogramar)="reprogramar(cita)" (cancelada)="cancelada()" />
+}
+@if (formulario(); as datos) {
+  <app-formulario-cita [cita]="datos.cita" [fechaInicial]="fecha()" (cerrado)="formulario.set(null)" (guardada)="guardada($event)" />
+}
