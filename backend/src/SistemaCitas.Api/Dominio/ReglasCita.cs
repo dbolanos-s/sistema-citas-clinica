@@ -10,6 +10,17 @@ public static class ReglasCita
     public const int DuracionMaxima = 120;
     public const int Intervalo = 15;
 
+    /// <summary>Límite técnico: sin él, sumar minutos al 31-12-9999 desborda la fecha y la API responde 500.</summary>
+    public const int AnioMaximo = 2100;
+
+    public static void ValidarAnio(int anio)
+    {
+        if (anio > AnioMaximo)
+        {
+            throw new ReglaNegocioException($"La fecha no puede ser posterior al año {AnioMaximo}.");
+        }
+    }
+
     public static void ValidarDuracion(int minutos)
     {
         if (minutos < DuracionMinima || minutos > DuracionMaxima || minutos % Intervalo != 0)
