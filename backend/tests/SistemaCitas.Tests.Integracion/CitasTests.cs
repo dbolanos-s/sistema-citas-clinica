@@ -144,10 +144,13 @@ public class PacientesYMedicosTests(ServidorSql servidor) : PruebaDeApi(servidor
 
     /// <summary>Un dato absurdo es culpa de quien llama (4xx) o no devuelve nada, pero nunca es un error interno (500).</summary>
     [Theory]
+    [InlineData("GET", "api/medicos/{0}/disponibilidad?fecha=9999-12-31", null)]
     [InlineData("GET", "api/medicos/{0}/disponibilidad?fecha=0001-01-01", null)]
     [InlineData("GET", "api/pacientes?pagina=100000&tamano=100", null)]
     [InlineData("GET", "api/citas?desde=0001-01-01T00:00:00Z&hasta=9999-12-31T00:00:00Z", null)]
+    [InlineData("POST", "api/citas", """{"medicoId":{0},"pacienteId":1,"inicio":"9999-12-31T23:45:00Z","duracionMinutos":120,"motivo":"x"}""")]
     [InlineData("POST", "api/citas", """{"medicoId":{0},"pacienteId":1,"inicio":"no es una fecha","duracionMinutos":30,"motivo":"x"}""")]
+    [InlineData("PUT", "api/medicos/{0}/horarios", """{"bloques":[null]}""")]
     [InlineData("PUT", "api/medicos/{0}/horarios", """{"bloques":null}""")]
     public async Task UnaEntradaExtremaNoProvocaUnErrorInterno(string metodo, string ruta, string? cuerpo)
     {
