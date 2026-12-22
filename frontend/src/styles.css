@@ -127,7 +127,7 @@ legend { padding: 0 0 0.35rem; font-weight: 600; }
 .cargando, .vacio { padding: 2rem 0; color: var(--texto-suave); }
 .actualizando { opacity: 0.55; }
 .aviso { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 5; }
-.aviso p { margin: 0; padding: 0.75rem 1.25rem; color: #fff; background: var(--texto); border-radius: 6px; }
+.aviso p { width: max-content; max-width: 90vw; margin: 0; padding: 0.75rem 1.25rem; color: #fff; background: var(--texto); border-radius: 6px; }
 
 /* ---------- Ventanas ---------- */
 dialog { width: min(38rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.5rem; color: inherit; background: var(--papel); border: 0; border-radius: 10px; }
