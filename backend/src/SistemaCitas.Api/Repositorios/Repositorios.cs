@@ -33,11 +33,20 @@ public class UnidadDeTrabajo(ClinicaDbContext db) : IUnidadDeTrabajo
         // 2601 y 2627: SQL Server rechazó un valor duplicado en un índice único.
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sql)
         {
-            throw new ConflictoException(sql.Message.Contains(ClinicaDbContext.IndiceInicioUnico)
-                ? "El médico ya tiene una cita en ese horario."
-                : "Ya existe un registro con ese dato único (cédula, correo, registro profesional o cita).");
+            throw new ConflictoException(MensajePorIndice(sql.Message));
         }
     }
+
+    // El error de SQL Server incluye el nombre del índice; con él se sabe qué dato se repitió.
+    private static string MensajePorIndice(string error) => error switch
+    {
+        _ when error.Contains(ClinicaDbContext.IndiceInicioUnico) => "El médico ya tiene una cita en ese horario.",
+        _ when error.Contains("IX_Pacientes_Cedula") => "Ya existe un paciente con esa cédula.",
+        _ when error.Contains("IX_Usuarios_Correo") => "Ya existe un usuario con ese correo.",
+        _ when error.Contains("IX_Medicos_RegistroProfesional") => "Ya existe un médico con ese registro profesional.",
+        _ when error.Contains("IX_EntradasHistorial_CitaId") => "La atención de esa cita ya está registrada.",
+        _ => "Ya existe un registro con un dato que debe ser único."
+    };
 
     public async Task<T> ConAgendaBloqueadaAsync<T>(int medicoId, Func<Task<T>> accion, CancellationToken ct)
     {
