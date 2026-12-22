@@ -1,0 +1,22 @@
+# Secretos y configuración local
+.env
+*.pfx
+appsettings.*.local.json
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Angular / Node
+node_modules/
+frontend/dist/
+frontend/.angular/
+coverage/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.claude/
