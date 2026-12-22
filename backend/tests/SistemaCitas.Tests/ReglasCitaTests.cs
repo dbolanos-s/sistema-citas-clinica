@@ -51,7 +51,20 @@ public class ReglasCitaTests
     public void CabeEnHorario_RechazaUnDiaSinAtencion() =>
         Assert.False(ReglasCita.CabeEnHorario(Lunes(9).AddDays(1), Lunes(9, 30).AddDays(1), Horario, Guayaquil));
 
+    [Fact]
+    public void CabeEnHorario_RechazaUnaCitaQueCruzaLaMedianoche()
+    {
+        HorarioAtencion[] nocturno = [new() { Dia = DayOfWeek.Monday, HoraInicio = new(0, 0), HoraFin = new(23, 45) }];
+        Assert.False(ReglasCita.CabeEnHorario(Lunes(23, 30), Lunes(23, 30).AddHours(1), nocturno, Guayaquil));
+    }
+
     [Theory]
+    [InlineData(15)]
+    [InlineData(120)]
+    public void ValidarDuracion_AceptaLosExtremos(int minutos) => ReglasCita.ValidarDuracion(minutos);
+
+    [Theory]
+    [InlineData(-15)]
     [InlineData(0)]
     [InlineData(10)]
     [InlineData(20)]
@@ -70,4 +83,19 @@ public class ReglasCitaTests
 
         Assert.Throws<ReglaNegocioException>(() => ReglasCita.ValidarBloques(bloques));
     }
+
+    [Theory]
+    [InlineData(8, 8)]
+    [InlineData(12, 8)]
+    public void ValidarBloques_RechazaUnFinQueNoEsPosterior(int inicio, int fin) =>
+        Assert.Throws<ReglaNegocioException>(() => ReglasCita.ValidarBloques(
+            [new HorarioAtencion { Dia = DayOfWeek.Monday, HoraInicio = new(inicio, 0), HoraFin = new(fin, 0) }]));
+
+    [Fact]
+    public void ValidarBloques_AceptaBloquesSeguidosYLaMismaHoraEnOtroDia() => ReglasCita.ValidarBloques(
+    [
+        new() { Dia = DayOfWeek.Monday, HoraInicio = new(8, 0), HoraFin = new(12, 0) },
+        new() { Dia = DayOfWeek.Monday, HoraInicio = new(12, 0), HoraFin = new(14, 0) },
+        new() { Dia = DayOfWeek.Tuesday, HoraInicio = new(8, 0), HoraFin = new(12, 0) }
+    ]);
 }
