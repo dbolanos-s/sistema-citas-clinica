@@ -12,7 +12,7 @@ public class PacienteServiceTests
     private readonly RelojFijo _reloj = new(Lunes(8));
 
     private PacienteService Como(IUsuarioActual usuario) =>
-        new(_base, _base, new AccesoPacientes(_base, usuario), usuario, _reloj);
+        new(_base, _base, new AccesoPacientes(_base, usuario), usuario, Clinica, _reloj);
 
     private static GuardarPacienteDto Datos(DateOnly? nacimiento = null, string? correo = null) =>
         new("9900000077", " Ana ", " Prueba ", nacimiento ?? new DateOnly(1990, 5, 1), " 0000000 ", correo);
@@ -32,6 +32,15 @@ public class PacienteServiceTests
         var servicio = Como(UsuarioFalso.Recepcion);
         await servicio.CrearAsync(Datos(FechaLunes), default);
         await Assert.ThrowsAsync<ReglaNegocioException>(() => servicio.CrearAsync(Datos(FechaLunes.AddDays(1)), default));
+    }
+
+    /// <summary>A las 20:00 en Guayaquil ya es mañana en UTC. "Hoy" debe ser el día de la clínica.</summary>
+    [Fact]
+    public async Task Nacimiento_UsaElDiaDeLaClinicaYNoElDeUtc()
+    {
+        _reloj.Ahora = Lunes(20);
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            Como(UsuarioFalso.Recepcion).CrearAsync(Datos(FechaLunes.AddDays(1)), default));
     }
 
     [Fact]
