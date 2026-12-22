@@ -22,6 +22,7 @@ var servicios = builder.Services;
 
 // ---------- Configuración (se valida al arrancar, no en la primera solicitud) ----------
 servicios.AddOptions<OpcionesJwt>().BindConfiguration("Jwt").ValidateDataAnnotations().ValidateOnStart();
+servicios.AddOptions<OpcionesSeguridad>().BindConfiguration("Seguridad").ValidateDataAnnotations().ValidateOnStart();
 servicios.AddOptions<OpcionesClinica>().BindConfiguration("Clinica").ValidateDataAnnotations().ValidateOnStart();
 
 // ---------- Base de datos ----------
@@ -89,13 +90,17 @@ servicios.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
 servicios.AddAuthorizationBuilder().SetFallbackPolicy(
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-// Frena los intentos de adivinar contraseñas: 10 por minuto y por dirección IP.
+// Frena los intentos de adivinar contraseñas: 10 por minuto y por dirección IP, salvo que se configure otro valor.
 servicios.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy(AuthController.LimiteLogin, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = http.RequestServices.GetRequiredService<IOptions<OpcionesSeguridad>>().Value.IntentosLoginPorMinuto,
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 // ---------- HTTP, errores y documentación ----------
