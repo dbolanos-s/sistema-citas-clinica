@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using SistemaCitas.Api.Dominio;
 using SistemaCitas.Api.Dtos;
 using SistemaCitas.Api.Infraestructura;
@@ -18,6 +19,7 @@ public class PacienteService(
     IUnidadDeTrabajo unidad,
     AccesoPacientes acceso,
     IUsuarioActual actual,
+    IOptions<OpcionesClinica> clinica,
     TimeProvider reloj) : IPacienteService
 {
     public Task<PaginaDto<PacienteDto>> BuscarAsync(string? texto, int pagina, int tamano, CancellationToken ct) =>
@@ -45,7 +47,8 @@ public class PacienteService(
 
     private void Copiar(GuardarPacienteDto datos, Paciente p)
     {
-        var hoy = DateOnly.FromDateTime(reloj.GetUtcNow().UtcDateTime);
+        // "Hoy" es el día de la clínica: desde las 19:00 en Guayaquil, en UTC ya es mañana.
+        var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.GetUtcNow(), clinica.Value.Zona).DateTime);
         if (datos.FechaNacimiento > hoy || datos.FechaNacimiento < hoy.AddYears(-130))
         {
             throw new ReglaNegocioException("La fecha de nacimiento no es válida.");

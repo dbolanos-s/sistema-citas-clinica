@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Qué código se mide. Solo se excluyen las migraciones, porque las genera EF Core.
+  No agregues ExcludeByAttribute=CompilerGeneratedAttribute, aunque aparezca en muchos ejemplos: C# marca
+  así los métodos async, y casi toda la lógica de los servicios desaparecería de la medición.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[SistemaCitas.Api]*</Include>
+          <Exclude>[SistemaCitas.Api]SistemaCitas.Api.Datos.Migraciones.*</Exclude>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

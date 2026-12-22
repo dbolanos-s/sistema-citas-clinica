@@ -40,9 +40,10 @@ Angular (4200) ──/api──► Controladores ──► Servicios ──► R
 | `backend/src/SistemaCitas.Api/Dominio` | Entidades y reglas puras de las citas |
 | `backend/src/SistemaCitas.Api/Repositorios` | Consultas y bloqueo de la agenda |
 | `backend/src/SistemaCitas.Api/Datos` | DbContext, migraciones y datos ficticios |
-| `backend/tests` | Pruebas xUnit de las reglas de citas |
+| `backend/tests` | Pruebas xUnit: unitarias y de integración |
 | `frontend/src/app` | Interfaz en Angular |
-| `scripts` | Preparación del entorno y verificación de la API |
+| `pruebas` | Colección de Postman y pruebas de interfaz con Playwright |
+| `scripts` | Preparación del entorno y ejecución de las pruebas |
 
 El modelo de datos y las decisiones de diseño están en [docs/plan.md](docs/plan.md). La guía de estudio, en [docs/aprendizaje.md](docs/aprendizaje.md).
 
@@ -98,27 +99,25 @@ Para usar Swagger con tu sesión: ejecuta `POST /api/auth/login`, copia el `toke
 
 `docker compose stop` detiene la base y conserva los datos. `docker compose down -v` la **borra por completo**: al iniciar otra vez la API, se crea de nuevo con los datos ficticios.
 
-## Pruebas y verificación
+## Pruebas
 
-Reglas de citas, con xUnit (detén antes la API, porque bloquea los archivos compilados):
-
-```powershell
-dotnet test backend
-```
-
-Permisos (401 y 403), reglas y concurrencia, con solicitudes reales a la API en marcha:
+Un comando ejecuta los cinco niveles y mide la cobertura. Necesita Docker en marcha y el paso 1 de arriba. No usa tu base de desarrollo: crea un SQL Server desechable y lo borra al terminar.
 
 ```powershell
-node scripts/verificar-api.mjs
+node scripts/pruebas.mjs todo
 ```
 
-Funciones de fecha del frontend:
+| Nivel | Herramienta | Qué responde |
+|---|---|---|
+| `unitarias` | xUnit | ¿Cada regla funciona, incluidos sus límites? |
+| `frontend` | Vitest | ¿Las fechas se muestran en hora de Guayaquil? |
+| `integracion` | xUnit y Testcontainers | ¿La API, los permisos y SQL Server funcionan juntos, también con solicitudes simultáneas? |
+| `api` | Postman y Newman | ¿Un cliente externo puede usar la API? |
+| `interfaz` | Playwright y axe | ¿Cada rol puede hacer su trabajo en el navegador? |
 
-```powershell
-npm test --prefix frontend -- --watch=false
-```
+Para ejecutar solo uno: `node scripts/pruebas.mjs unitarias`. La estrategia, los resultados medidos y cómo se comprobó que las pruebas detectan fallos están en **[docs/pruebas.md](docs/pruebas.md)**.
 
-La prueba de concurrencia lanza 10 rondas de 8 reservas simultáneas que se solapan. Al quitar el bloqueo de la agenda en una copia del código, la misma prueba falló en las 10 rondas (entraron 4 citas en cada una). Con el bloqueo, entra una sola.
+Además, `node scripts/verificar-api.mjs` comprueba permisos y concurrencia contra tu API en marcha.
 
 ## Capturas
 
@@ -132,7 +131,7 @@ La prueba de concurrencia lanza 10 rondas de 8 reservas simultáneas que se sola
 
 ## Límites de esta versión
 
-- Solo funciona en local, por HTTP. El despliegue (Docker, GitHub Actions, Azure) y la suite completa de pruebas (integración, Postman/Newman, Playwright) son etapas posteriores.
+- Solo funciona en local, por HTTP. El despliegue (imágenes de Docker y Azure) es una etapa posterior.
 - La API se conecta como `sa`. En un despliegue debe usar un usuario con permisos mínimos.
 - El token se guarda en `sessionStorage`. Una cookie `HttpOnly` protegería mejor frente a XSS.
 - No hay recuperación de contraseña, renovación del token, ni pantalla para administrar usuarios de recepción.

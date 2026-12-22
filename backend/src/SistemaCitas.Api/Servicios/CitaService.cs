@@ -146,6 +146,7 @@ public class CitaService(
     private static (DateTimeOffset Inicio, DateTimeOffset Fin) CalcularIntervalo(DateTimeOffset inicio, int minutos)
     {
         ReglasCita.ValidarDuracion(minutos);
+        ReglasCita.ValidarAnio(inicio.Year);
         if (inicio.UtcTicks % TimeSpan.FromMinutes(ReglasCita.Intervalo).Ticks != 0)
         {
             throw new ReglaNegocioException($"La cita debe empezar en un múltiplo de {ReglasCita.Intervalo} minutos.");
