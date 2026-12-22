@@ -77,6 +77,14 @@ public static class ReglasCita
             throw new ReglaNegocioException("En cada bloque, la hora de fin debe ser posterior a la de inicio.");
         }
 
+        // Las citas empiezan en múltiplos de 15 minutos: un bloque desde las 8:10 ofrecería
+        // horas (8:10, 8:25…) que después no se podrían reservar.
+        var intervalo = TimeSpan.FromMinutes(Intervalo).Ticks;
+        if (bloques.Any(b => b.HoraInicio.Ticks % intervalo != 0 || b.HoraFin.Ticks % intervalo != 0))
+        {
+            throw new ReglaNegocioException($"Los bloques deben empezar y terminar en múltiplos de {Intervalo} minutos.");
+        }
+
         foreach (var dia in bloques.GroupBy(b => b.Dia))
         {
             var ordenados = dia.OrderBy(b => b.HoraInicio).ToList();

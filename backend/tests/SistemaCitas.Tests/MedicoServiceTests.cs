@@ -106,6 +106,17 @@ public class MedicoServiceTests
         Assert.Empty(await GuardarHorario());
     }
 
+    /// <summary>
+    /// Con un bloque desde las 8:10, la interfaz ofrecería las 8:10, 8:25… y al reservar
+    /// la API las rechazaría, porque las citas empiezan en múltiplos de 15 minutos.
+    /// </summary>
+    [Theory]
+    [InlineData("08:10", "12:00")]
+    [InlineData("08:00", "11:50")]
+    [InlineData("08:00:30", "12:00")]
+    public async Task GuardarHorarios_RechazaHorasQueNoSePodrianReservar(string desde, string hasta) =>
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => GuardarHorario((1, desde, hasta)));
+
     // ---------- Crear y actualizar ----------
 
     [Fact]
