@@ -122,7 +122,7 @@ jobs:
 
 También conviene exigir *Control de calidad* en las reglas de protección de `main`. Es un ajuste de GitHub que aún no está activado.
 
-> **Pendiente de comprobar.** El flujo pasó la revisión de `actionlint`, pero todavía no se ha ejecutado en GitHub.
+> **Comprobado el 22-12-2026.** La [primera ejecución en GitHub](https://github.com/dbolanos-s/sistema-citas-clinica/actions/runs/51198493274) pasó completa en 2 min 40 s, incluido *Control de calidad*.
 
 ## Límites
 
