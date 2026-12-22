@@ -1,0 +1,12 @@
+{
+  "name": "pruebas-sistema-citas",
+  "private": true,
+  "description": "Pruebas de API (Newman) y de interfaz (Playwright). Se ejecutan con scripts/pruebas.mjs.",
+  "type": "module",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}
