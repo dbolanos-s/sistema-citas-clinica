@@ -1,0 +1,58 @@
+# DISEÑO SIN VALIDAR NI EJECUTAR. GitHub solo ejecuta lo que está en .github/workflows: aquí no hace nada.
+# Mueve las visitas a una versión anterior. No compila ni repite las pruebas: esa versión ya las pasó,
+# y en una emergencia importan los segundos. No toca la base (ver docs/despliegue.md).
+name: Volver a una versión anterior
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Nombre de la versión. Vacío = la anterior a la que atiende ahora."
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  volver:
+    name: Volver
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: demo
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: { group: azure-demo, cancel-in-progress: false }
+    env:
+      GRUPO: ${{ vars.AZURE_GRUPO }}
+      APP: ca-cabida-demo
+      PEDIDA: ${{ inputs.revision }} # Como variable, no dentro del comando: así un texto malicioso no se ejecuta.
+      CONTRASENA_DEMO: ${{ vars.CONTRASENA_DEMO }}
+      SOLO_LECTURA: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Elegir la versión y mover las visitas
+        run: |
+          actual=$(az containerapp show -g "$GRUPO" -n "$APP" --query "properties.configuration.ingress.traffic[?weight==\`100\`].revisionName | [0]" -o tsv)
+          destino="$PEDIDA"
+          if [ -z "$destino" ]; then
+            creada=$(az containerapp revision show -g "$GRUPO" -n "$APP" --revision "$actual" --query properties.createdTime -o tsv)
+            destino=$(az containerapp revision list -g "$GRUPO" -n "$APP" --query "sort_by([?properties.active && properties.createdTime<'$creada'], &properties.createdTime)[-1].name" -o tsv)
+          fi
+          [ -n "$destino" ] || { echo "::error::No hay una versión anterior activa."; exit 1; }
+          az containerapp revision activate -g "$GRUPO" -n "$APP" --revision "$destino" -o none
+          inicio=$SECONDS
+          az containerapp ingress traffic set -g "$GRUPO" -n "$APP" --revision-weight "$destino=100" -o none
+          echo "De **$actual** a **$destino** en $((SECONDS - inicio)) s." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "URL=https://$(az containerapp show -g "$GRUPO" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)" >> "$GITHUB_ENV"
+          # El nombre termina en c<commit corto>-…, pero /salud muestra el commit completo de la imagen.
+          echo "VERSION=$(az containerapp revision show -g "$GRUPO" -n "$APP" --revision "$destino" --query "properties.template.containers[0].image" -o tsv | sed 's/.*://')" >> "$GITHUB_ENV"
+      - run: node scripts/verificar-despliegue.mjs

@@ -5,6 +5,7 @@
 //   node scripts/pruebas.mjs integracion   API completa con un SQL Server desechable (Docker)
 //   node scripts/pruebas.mjs api           colección de Postman, con Newman (Docker)
 //   node scripts/pruebas.mjs interfaz      navegador real, con Playwright y axe (Docker)
+//   node scripts/pruebas.mjs contenedores  las dos anteriores contra docker-compose.completo.yml (Docker)
 //   node scripts/pruebas.mjs cobertura     informe a partir de unitarias e integracion
 //   node scripts/pruebas.mjs todo          todo lo anterior, en orden
 //
@@ -12,7 +13,7 @@
 // Los reportes quedan en resultados/. Nunca usa tu base de desarrollo ni tus user-secrets.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -149,7 +150,72 @@ async function hasta(que, segundos, comprobar) {
   }
 }
 
+// ---------- La aplicación completa en contenedores ----------
+
+/** Levanta docker-compose.completo.yml con otro nombre, claves aleatorias y otro puerto, y al final lo borra todo. */
+async function conContenedores(salida, accion) {
+  exigirDockerYLicencia();
+  const clave = () => randomBytes(24).toString('hex');
+  const contrasenaDemo = `Demo-${clave()}`, puerto = '8180';
+  const env = {
+    ACCEPT_EULA: 'Y', MSSQL_SA_PASSWORD: `Aa1${clave()}`, SQL_API_PASSWORD: `Aa1${clave()}`, JWT_CLAVE: clave() + clave(),
+    SEED_CONTRASENA_DEMO: contrasenaDemo, PUERTO_WEB: puerto, INTENTOS_LOGIN_POR_MINUTO: '1000', DEMO_ACTIVA: 'false',
+  };
+  const compose = (...argumentos) => ['compose', '-p', 'citas-pruebas', '-f', 'docker-compose.completo.yml', ...argumentos];
+  const borrar = () => { try { docker(compose('down', '-v', '--remove-orphans'), env); } catch (e) { console.error(e.message); } };
+  limpiezas.push(borrar);
+  try {
+    // En GitHub Actions, IMAGEN_API e IMAGEN_WEB dan nombre a las imágenes: las probadas son las que se publican.
+    await exigir(ejecutar('docker', compose('up', '--build', '--wait', '--wait-timeout', '300'), { env }), 'Los contenedores no arrancaron.');
+    return await accion({ url: `http://localhost:${puerto}`, contrasenaDemo });
+  } finally {
+    try { writeFileSync(join(salida, 'contenedores.log'), docker(compose('logs', '--no-color'), env)); } catch { /* no llegaron a existir */ }
+    borrar();
+  }
+}
+
+/** Lo que solo existe en los contenedores: Nginx, el usuario sin privilegios y la configuración de producción. */
+async function comprobarContenedores(url, contrasenaDemo) {
+  const id = (servicio) => docker(['ps', '-q', '-f', 'label=com.docker.compose.project=citas-pruebas', '-f', `label=com.docker.compose.service=${servicio}`]);
+  const dato = (servicio, formato) => docker(['inspect', '-f', formato, id(servicio)]);
+  const estado = async (ruta) => (await fetch(url + ruta, { redirect: 'manual' })).status;
+  const pagina = await fetch(`${url}/pacientes/3/historial`);
+  const casos = [
+    ['la API no corre como root', !['', '0', 'root'].includes(dato('api', '{{.Config.User}}'))],
+    ['Nginx no corre como root', !['', '0', 'root'].includes(dato('web', '{{.Config.User}}'))],
+    ['ni la API ni la base publican puertos', ['api', 'db'].every((s) => !dato(s, '{{json .HostConfig.PortBindings}}').includes('HostPort'))],
+    ['las imágenes no contienen claves', ['api', 'web'].every((s) => !/clave|password|contrasena/i.test(docker(['image', 'inspect', '-f', '{{json .Config.Env}}', dato(s, '{{.Image}}')])))],
+    ['una ruta de Angular abre la aplicación', pagina.status === 200 && (await pagina.text()).includes('<app-root>')],
+    ['la página limita qué scripts se ejecutan', pagina.headers.get('content-security-policy')?.includes("default-src 'self'")],
+    ['la API y la base están listas', (await estado('/salud/lista')) === 200],
+    ['la API exige sesión', (await estado('/api/pacientes')) === 401],
+    ['Swagger no se publica', !(await (await fetch(`${url}/swagger/v1/swagger.json`)).text()).includes('openapi')],
+  ];
+  const busqueda = await estado('/api/pacientes?buscar=DatoPrivado');
+  const registro = docker(['logs', id('web')]) + docker(['logs', id('api')]);
+  casos.push(['los logs no guardan lo que se busca', busqueda === 401 && registro.includes('"ruta":"/api/pacientes"') && !registro.includes('DatoPrivado')]);
+  casos.push(['los logs no guardan la contraseña', !registro.includes(contrasenaDemo)]);
+
+  console.log('\nComprobaciones de los contenedores');
+  for (const [nombre, bien] of casos) console.log(`  ${bien ? 'OK   ' : 'FALLA'} ${nombre}`);
+  return casos.every(([, bien]) => bien);
+}
+
 // ---------- Niveles ----------
+
+const newman = ({ url, contrasenaDemo, salida }, extra) => conNode('node_modules/newman/bin/newman.js', [
+  'run', 'api/citas.postman_collection.json', '-e', 'api/local.postman_environment.json',
+  '--env-var', `baseUrl=${url}`, '--env-var', `contrasenaDemo=${contrasenaDemo}`,
+  '--reporters', 'cli,junit,htmlextra', '--reporter-cli-no-banner',
+  '--reporter-junit-export', join(salida, 'newman.xml'),
+  '--reporter-htmlextra-export', join(salida, 'newman.html'), '--reporter-htmlextra-skipSensitiveData', ...extra,
+], { cwd: join(RAIZ, 'pruebas') });
+
+const playwright = (argumentos, env) => conNode('node_modules/@playwright/test/cli.js', argumentos, { cwd: join(RAIZ, 'pruebas'), env });
+
+// Descarga Chromium la primera vez. En CI instala también las bibliotecas del sistema.
+const instalarChromium = () =>
+  exigir(playwright(['install', ...(process.env.CI ? ['--with-deps'] : []), 'chromium']), 'No se pudo instalar Chromium.');
 
 const dotnetTest = (proyecto, nombre, extra) => {
   const salida = carpetaLimpia(nombre);
@@ -175,24 +241,31 @@ const niveles = {
   async api(extra) {
     await dependencias('pruebas');
     carpetaLimpia('api');
-    return conApi('api', ({ url, contrasenaDemo, salida }) => conNode('node_modules/newman/bin/newman.js', [
-      'run', 'api/citas.postman_collection.json', '-e', 'api/local.postman_environment.json',
-      '--env-var', `baseUrl=${url}`, '--env-var', `contrasenaDemo=${contrasenaDemo}`,
-      '--reporters', 'cli,junit,htmlextra', '--reporter-cli-no-banner',
-      '--reporter-junit-export', join(salida, 'newman.xml'),
-      '--reporter-htmlextra-export', join(salida, 'newman.html'), '--reporter-htmlextra-skipSensitiveData', ...extra,
-    ], { cwd: join(RAIZ, 'pruebas') }));
+    return conApi('api', (datos) => newman(datos, extra));
   },
 
   async interfaz(extra) {
     await dependencias('frontend');
     await dependencias('pruebas');
     carpetaLimpia('interfaz');
-    const playwright = (argumentos, env) => conNode('node_modules/@playwright/test/cli.js', argumentos, { cwd: join(RAIZ, 'pruebas'), env });
-    // Descarga Chromium la primera vez. En CI instala también las bibliotecas del sistema.
-    await exigir(playwright(['install', ...(process.env.CI ? ['--with-deps'] : []), 'chromium']), 'No se pudo instalar Chromium.');
+    await instalarChromium();
     return conApi('interfaz', ({ url, contrasenaDemo }) =>
       playwright(['test', ...extra], { API_URL: url, CONTRASENA_DEMO: contrasenaDemo, NG_CLI_ANALYTICS: 'false' }));
+  },
+
+  /** La misma colección y las mismas pruebas de interfaz, contra las imágenes que se van a publicar. */
+  async contenedores(extra) {
+    await dependencias('pruebas');
+    const salida = carpetaLimpia('contenedores');
+    await instalarChromium();
+    return conContenedores(salida, async ({ url, contrasenaDemo }) => {
+      const pasos = [
+        await comprobarContenedores(url, contrasenaDemo),
+        await newman({ url, contrasenaDemo, salida }, []),
+        await playwright(['test', ...extra], { WEB_URL: url, API_URL: url, CONTRASENA_DEMO: contrasenaDemo }),
+      ];
+      return pasos.every(Boolean);
+    });
   },
 
   async cobertura() {

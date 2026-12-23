@@ -7,7 +7,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch: # Permite lanzarlo a mano desde la pestaña Actions.
-  workflow_call: # Permite que el futuro flujo de despliegue lo ejecute antes de desplegar.
 
 permissions:
   contents: read # Lo mínimo: este flujo solo lee el código. No usa secretos.
@@ -84,13 +83,25 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: interfaz, path: resultados/, retention-days: 14 }
 
-  # Un único resultado que resume a los demás. El despliegue debe declarar "needs" sobre él, y la
-  # protección de main puede exigirlo. "always()" es necesario: sin él, si otro trabajo falla este
-  # se omitiría, y GitHub da por buena una comprobación omitida.
+  contenedores:
+    name: Contenedores con Newman y Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: pruebas/package-lock.json }
+      - run: node scripts/pruebas.mjs contenedores
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: contenedores, path: resultados/, retention-days: 14 }
+
+  # Un único resultado que resume a los demás. La protección de main puede exigirlo. "always()" es
+  # necesario: sin él, si otro trabajo falla este se omitiría, y GitHub da por buena una comprobación omitida.
   control:
     name: Control de calidad
     if: ${{ always() }}
-    needs: [backend, frontend, api, interfaz]
+    needs: [backend, frontend, api, interfaz, contenedores]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -101,7 +112,7 @@ jobs:
           echo "Resultados: $RESULTADOS"
           for resultado in $RESULTADOS; do
             if [ "$resultado" != "success" ]; then
-              echo "::error::La suite no pasó completa. No se puede desplegar."
+              echo "::error::La suite no pasó completa."
               exit 1
             fi
           done

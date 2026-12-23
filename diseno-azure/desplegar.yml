@@ -1,0 +1,139 @@
+# DISEÑO SIN VALIDAR NI EJECUTAR. GitHub solo ejecuta lo que está en .github/workflows: aquí no hace nada.
+# main → pruebas → publicar imágenes → desplegar sin visitas → comprobar → mover las visitas.
+# Si algo falla, los pasos siguientes no se ejecutan y la versión anterior sigue atendiendo.
+name: Desplegar
+
+on:
+  push:
+    branches:
+      - main
+      - "ensayo/**" # Ejecuta las pruebas y llega hasta "Autorizar". Sirve para ver el control bloquear sin publicar nada.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Pruebas
+    uses: ./.github/workflows/pruebas.yml
+
+  autorizar:
+    name: Autorizar
+    needs: pruebas # Si "Control de calidad" falla, este trabajo y los siguientes se omiten.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "La suite pasó completa. El commit $GITHUB_SHA se puede desplegar." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publicar:
+    name: Publicar imágenes
+    needs: autorizar
+    # DESPLIEGUE_ACTIVO es una variable del repositorio. Mientras no exista, no se publica ni se despliega nada.
+    if: ${{ github.ref == 'refs/heads/main' && vars.DESPLIEGUE_ACTIVO == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: imagenes }
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: |
+          gunzip -c imagenes.tar.gz | docker load
+          docker push "ghcr.io/${{ github.repository }}/api:${{ github.sha }}"
+          docker push "ghcr.io/${{ github.repository }}/web:${{ github.sha }}"
+
+  desplegar:
+    name: Desplegar en Azure
+    needs: publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: demo
+      url: ${{ steps.app.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write # Permite pedir a GitHub el pase que Azure acepta. No hay ninguna clave guardada.
+    concurrency: { group: azure-demo, cancel-in-progress: false } # Un despliegue o una vuelta atrás a la vez.
+    env:
+      GRUPO: ${{ vars.AZURE_GRUPO }}
+      APP: ca-cabida-demo
+      TAREA: job-cabida-demo-migrar
+      CONTRASENA_DEMO: ${{ vars.CONTRASENA_DEMO }} # Es pública: figura en el README.
+      SOLO_LECTURA: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Anotar qué versión atiende ahora
+        id: antes
+        run: |
+          # La primera vez la aplicación no existe. Cualquier otro error debe detener el despliegue.
+          if [ "$(az containerapp list -g "$GRUPO" --query "length([?name=='$APP'])" -o tsv)" = "0" ]; then
+            echo "Primer despliegue"; activa=""
+          else
+            activa=$(az containerapp show -g "$GRUPO" -n "$APP" --query "properties.configuration.ingress.traffic[?weight==\`100\`].revisionName | [0]" -o tsv)
+          fi
+          echo "activa=$activa" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Crear la versión nueva, sin visitas
+        id: app
+        env:
+          ACTIVA: ${{ steps.antes.outputs.activa }}
+        run: |
+          sufijo="c${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          url=$(az deployment group create -g "$GRUPO" -n "app-$sufijo" -f diseno-azure/app.bicep \
+            -p version="$GITHUB_SHA" sufijo="$sufijo" revisionActiva="$ACTIVA" --query properties.outputs.direccion.value -o tsv)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "nueva=$APP--$sufijo" >> "$GITHUB_OUTPUT"
+
+      - name: Migrar la base
+        run: |
+          ejecucion=$(az containerapp job start -g "$GRUPO" -n "$TAREA" --query name -o tsv)
+          for i in $(seq 1 60); do
+            estado=$(az containerapp job execution show -g "$GRUPO" -n "$TAREA" --job-execution-name "$ejecucion" --query properties.status -o tsv)
+            echo "$ejecucion: $estado"
+            case "$estado" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) echo "::error::La migración falló. La versión anterior sigue atendiendo."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::La migración no terminó en 10 minutos."; exit 1
+
+      - name: Comprobar la versión nueva en su dirección propia
+        run: |
+          URL="https://$(az containerapp revision show -g "$GRUPO" -n "$APP" --revision "${{ steps.app.outputs.nueva }}" --query properties.fqdn -o tsv)" \
+          VERSION="$GITHUB_SHA" node scripts/verificar-despliegue.mjs
+
+      - name: Mover las visitas a la versión nueva
+        id: mover
+        run: az containerapp ingress traffic set -g "$GRUPO" -n "$APP" --revision-weight "${{ steps.app.outputs.nueva }}=100" -o none
+
+      - name: Comprobar la dirección pública
+        run: URL="${{ steps.app.outputs.url }}" VERSION="$GITHUB_SHA" node scripts/verificar-despliegue.mjs
+
+      - name: Volver a la versión anterior si falló al moverla
+        if: ${{ failure() && steps.mover.outcome != 'skipped' && steps.antes.outputs.activa != '' }}
+        run: |
+          az containerapp ingress traffic set -g "$GRUPO" -n "$APP" --revision-weight "${{ steps.antes.outputs.activa }}=100" -o none
+          echo "::warning::Se volvió a ${{ steps.antes.outputs.activa }}."
+
+      - name: Conservar solo la versión actual y la anterior
+        run: |
+          for r in $(az containerapp revision list -g "$GRUPO" -n "$APP" --query "[?properties.active].name" -o tsv); do
+            case "$r" in
+              "${{ steps.app.outputs.nueva }}"|"${{ steps.antes.outputs.activa }}") ;;
+              *) az containerapp revision deactivate -g "$GRUPO" -n "$APP" --revision "$r" -o none ;;
+            esac
+          done
+          echo "Atiende **${{ steps.app.outputs.nueva }}**. Para volver: flujo *Volver a una versión anterior* con \`${{ steps.antes.outputs.activa }}\`." >> "$GITHUB_STEP_SUMMARY"

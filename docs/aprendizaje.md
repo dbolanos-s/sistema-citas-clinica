@@ -341,3 +341,97 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 4. *¿Cómo sabes que funciona mejor?* Todavía no lo sé. Habría que medir qué porcentaje de cancelaciones se llena antes y después, con recepcionistas reales.
 
 **Tu turno.** Hoy el orden es por aprovechamiento y después por días ganados. Cambia `citasQueCaben` para que los días ganados vayan primero. Predice qué prueba fallará, ejecútalo con `node scripts/pruebas.mjs frontend` y deshaz el cambio.
+
+---
+
+# Despliegue
+
+## Hito 15. Contenedores
+
+**Qué se hizo.** Una imagen para la API y otra para la web. Un comando levanta todo, y las mismas pruebas de siempre se ejecutan contra esas imágenes.
+
+**Por qué.** "En mi equipo funciona" deja de ser un problema si el equipo viaja con el programa. Una imagen lleva .NET, las bibliotecas y tu código ya compilado.
+
+**Varias etapas.** Para compilar hace falta el SDK; para ejecutar, no. El `Dockerfile` compila en una etapa y copia solo el resultado a otra. Es como entregar el plato servido y no la cocina.
+
+**El error real que encontró.** Nginx envía una política de seguridad que bloquea scripts incrustados en la página. Angular usaba uno para cargar los estilos, así que la página salía sin diseño, **y las 36 pruebas de interfaz pasaban**. Buscaban textos y botones, que seguían ahí. Lo vi al abrir la página. Ahora `carga.spec.ts` lo detecta.
+
+**Lee, en orden:** `backend/Dockerfile`, `backend/.dockerignore`, `frontend/nginx/default.conf.template`, `docker-compose.completo.yml` y `conContenedores` en `scripts/pruebas.mjs`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué diferencia hay entre una imagen y un contenedor?* La imagen es la plantilla, y no cambia. El contenedor es una copia en marcha. Se parece a una clase y un objeto.
+2. *¿Por qué se copia primero el `.csproj` y después el código?* Docker guarda cada paso y lo reutiliza si no cambió. Las dependencias cambian poco; el código, siempre. Así no se descargan en cada construcción.
+3. *¿Por qué no correr como root?* Si alguien toma el control de la API, tendría menos permisos para escapar del contenedor. La imagen de la API ni siquiera tiene consola.
+4. *¿Por qué Nginx delante y no exponer la API?* El navegador ve una sola dirección, sin CORS, y hay un solo punto de entrada que proteger.
+5. *Detrás de un proxy, ¿cómo sabes quién hace la solicitud?* Por `X-Forwarded-For`. Pero el visitante también puede escribir esa cabecera. Por eso la API solo lee la última dirección, la que agregó nuestro Nginx.
+
+**Tu turno.** Ejecuta `docker history citas-api:local` y encuentra qué capa contiene tu código y cuánto pesa. Después cambia un texto en un controlador, reconstruye y mira qué pasos dicen `CACHED`. Explica por qué.
+
+---
+
+## Hito 16. Salud, logs y configuración
+
+**Qué se hizo.** Dos rutas de salud, logs en JSON sin datos personales y toda la configuración por variables de entorno.
+
+**Por qué dos rutas.** *¿Estás vivo?* y *¿puedes atender?* son preguntas distintas. Si la base se cae y la única ruta falla, la plataforma reiniciaría la API una y otra vez sin arreglar nada.
+
+**Los datos personales se escapan por donde no miras.** Nadie escribió `log(cedula)`. Al repetir una cédula, SQL Server la puso en su mensaje de error y EF Core registró el error completo. La prueba `LosLogsNoContienenDatosPersonalesNiCredenciales` lo demostró antes de corregirlo.
+
+**Lee:** `Infraestructura/Salud.cs`, `RegistroDeSolicitudes.cs`, `ConexionConReintentos.cs` y `DespliegueTests.cs`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué ventaja tiene un log en JSON?* Se puede consultar como una tabla: todas las respuestas 500 de ayer, por ejemplo. Con texto libre habría que adivinar el formato.
+2. *¿Por qué registras la plantilla de la ruta y no la dirección?* `?buscar=` lleva nombres y cédulas. Con la plantilla sé qué función se usó, sin saber sobre quién.
+3. *¿Dónde van los secretos?* Fuera del código y de la imagen. Cualquiera que descargue una imagen puede leer sus variables. Llegan al arrancar.
+4. *¿Por qué solo reintentas abrir la conexión y no la operación completa?* Al abrir todavía no se envió nada, así que repetir es inofensivo. Repetir una reserva cuya respuesta se perdió podría duplicarla.
+
+**Tu turno.** Con los contenedores en marcha, detén solo la base (`docker stop citas-completo-db-1`). Predice qué responderá cada ruta de salud, compruébalo y busca en los logs de la API el motivo.
+
+---
+
+## Hito 17. Migraciones que permiten volver atrás
+
+**Qué se hizo.** Las migraciones pasaron a un comando aparte, con más permisos que la API. Se ensayó un despliegue con cambio de base y su vuelta atrás.
+
+**Por qué no migrar al arrancar.** La API necesitaría permiso para borrar tablas todo el tiempo, y dos copias lo intentarían a la vez. En Django también se ejecuta `migrate` aparte.
+
+**La idea clave: expandir y luego contraer.** Volver al código anterior es fácil. Volver la base puede borrar datos. La solución es que cada migración sea compatible con la versión anterior: primero agregas la columna; cuando nadie usa la vieja, la borras en otro despliegue.
+
+**Lee:** `Datos/Comandos.cs` y la sección "¿Se puede volver atrás?" de `docs/despliegue.md`.
+
+**Preguntas de entrevista**
+
+1. *¿Cómo renombrarías una columna sin cortar el servicio?* En tres despliegues: agrego la nueva y escribo en ambas; copio los datos y leo de la nueva; borro la vieja.
+2. *¿Por qué para revertir la base se usa la imagen nueva?* El código que deshace un cambio está en la migración, y la imagen vieja no la tiene.
+3. *¿Qué significa mínimo privilegio aquí?* La API lee y escribe filas, pero no puede ejecutar `DROP TABLE`. Una prueba lo intenta y SQL Server lo rechaza.
+4. *¿Qué pasa si la migración falla?* El comando termina con código 1 y la versión nueva no arranca.
+
+**Tu turno.** En una rama de prueba, agrega a `Paciente` un campo `Direccion` que admita vacío, crea la migración y levanta los contenedores. Luego revierte la base con `migrar 20261222164228_Inicial` y comprueba `/salud/lista` con esa imagen. ¿Por qué dice "mal" y por qué eso es correcto?
+
+---
+
+## Hito 18. Diseño de la nube y cierre en local
+
+> **Es un diseño: no se validó ni se desplegó.** El proyecto se cerró como demostración local, sin gasto. En una entrevista di «lo diseñé», no «lo desplegué».
+
+**Qué se hizo.** Los recursos de Azure están descritos en archivos Bicep. Un flujo de GitHub probaría, publicaría, desplegaría y comprobaría. Otro volvería a la versión anterior. Están en `diseno-azure`, fuera de donde GitHub los ejecutaría.
+
+**Por qué en archivos y no con clics.** Un archivo se revisa, se repite y se borra completo. Nadie recuerda qué casillas marcó hace tres meses.
+
+**Cómo se desplegaría sin que nadie lo note.** La versión nueva se crea sin visitas, con su propia dirección. Se comprueba ahí. Solo entonces se mueven las visitas. La anterior queda lista, y volver es mover las visitas otra vez.
+
+**Nadie guardaría contraseñas de Azure.** GitHub firma un pase que dura minutos y dice "vengo de este repositorio y este ambiente". Azure lo comprueba. La API entra a la base de la misma forma, con su identidad.
+
+**Lee, en orden:** `README.md`, `principal.bicep`, `base.bicep`, `app.bicep`, `desplegar.yml` y `volver.yml`, todos en `diseno-azure`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué ventaja tiene OIDC sobre guardar una clave en GitHub?* Una clave robada sirve durante meses. El pase caduca en minutos y solo vale para este repositorio y ambiente.
+2. *¿Por qué publicarías la imagen que probaste y no otra nueva?* Entre las dos construcciones puede cambiar una dependencia. Desplegaría algo que nadie probó.
+3. *¿Por qué el flujo de vuelta atrás no repite las pruebas?* Esa versión ya las pasó, y durante una falla importa el tiempo.
+4. *¿Cómo evitarías una factura sorpresa?* Una sola copia como máximo, apagado sin visitas, una base que se pausa al llegar al límite y una cuenta con límite de gasto. La alerta avisa, pero no detiene nada.
+5. *¿Por qué no comprobar la base en la salud que consulta la plataforma?* La mantendría despierta y agotaría el límite gratuito.
+
+**Tu turno.** En `diseno-azure/base.bicep`, busca los permisos de la identidad de GitHub. Explica por escrito qué podría hacer alguien que lograra ejecutar código en ese flujo y qué no. Después piensa por qué conviene limitar el ambiente `demo` a la rama `main`.

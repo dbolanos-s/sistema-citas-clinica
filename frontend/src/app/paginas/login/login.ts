@@ -29,10 +29,13 @@ import { SesionService } from '../../core/sesion.service';
         @if (error() || sesion.mensaje(); as texto) {
           <p class="error" role="alert">{{ texto }}</p>
         }
+        @if (tarda()) {
+          <p role="status">El servidor estaba en reposo y está despertando. Puede tardar un minuto.</p>
+        }
         <button type="submit" class="boton" [disabled]="enviando()">
           {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
         </button>
-        <p class="ayuda">Versión de demostración: todos los datos son ficticios.</p>
+        <p class="ayuda">Demo con datos ficticios. No ingreses datos reales: otras personas pueden verlos y se borran sin aviso.</p>
       </form>
     </section>
   `,
@@ -42,6 +45,7 @@ export class Login {
   private readonly router = inject(Router);
   protected readonly sesion = inject(SesionService);
   protected readonly enviando = signal(false);
+  protected readonly tarda = signal(false);
   protected readonly error = signal('');
   protected readonly formulario = inject(FormBuilder).nonNullable.group({
     correo: ['', [Validators.required, Validators.email]],
@@ -55,6 +59,8 @@ export class Login {
     }
     this.enviando.set(true);
     this.error.set('');
+    // En la nube, la base se pausa cuando nadie la usa. Sin este aviso parecería que la página se colgó.
+    const reloj = setTimeout(() => this.tarda.set(true), 4000);
     try {
       const { correo, contrasena } = this.formulario.getRawValue();
       this.sesion.iniciar(await this.api.ingresar(correo, contrasena));
@@ -62,6 +68,8 @@ export class Login {
     } catch (e) {
       this.error.set(mensajeDeError(e));
     } finally {
+      clearTimeout(reloj);
+      this.tarda.set(false);
       this.enviando.set(false);
     }
   }
