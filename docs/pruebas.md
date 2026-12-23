@@ -53,25 +53,24 @@ Algunas decisiones:
 
 ## Resultados medidos
 
-Medidos el 22-12-2026 en un portátil con Windows 11, 12 hilos y Docker Desktop.
+Medidos el 23-12-2026 sobre `main`, con el rediseño y el despliegue en contenedores, en un portátil con Windows 11, 12 hilos y Docker Desktop.
 
 | Nivel | Resultado | Tiempo, de principio a fin |
 |---|---|--:|
-| Unitarias | 93 de 93 | 17 a 21 s |
-| Angular | 24 de 24 | 26 s |
-| Integración | 61 de 61 | 103 a 108 s |
-| API | 105 de 105 comprobaciones | 46 a 48 s |
-| Interfaz | 42 de 42 | 124 s |
+| Unitarias | 93 de 93 | 39 s |
+| Angular | 24 de 24 | 24 s |
+| Integración | 69 de 69 | 132 s |
+| API | 105 de 105 comprobaciones | 46 s |
+| Interfaz | 43 de 43 | 75 s |
+| Contenedores | 11 de 11 comprobaciones propias, API 105 de 105 e interfaz 43 de 43 | 228 s |
 
-**Con el despliegue en contenedores** (22-12-2026, por la noche, con otros contenedores en marcha en el equipo) la suite completa pasó entera una vez, en unos 10 minutos: unitarias 93 de 93 (27 s), Angular 24 de 24 (65 s, con la instalación de dependencias), integración 69 de 69 (132 s), API 105 de 105 (64 s), interfaz 43 de 43 (165 s) y contenedores (154 s).
+La suite completa pasó entera en unos 9 minutos. Es una sola ejecución: los tiempos cambian según lo ocupado que esté el equipo. Incluyen compilar, crear cada SQL Server y, en el último nivel, construir las imágenes.
 
-La tabla es de las versiones anteriores. Las filas de Angular e Interfaz son de la versión rediseñada, medida una vez con la aplicación de desarrollo también abierta. Con ella, la suite completa pasó entera.
-
-Antes del rediseño, con 6 pruebas de Angular y 36 de interfaz, la suite completa pasó cuatro veces seguidas: una desde un clon limpio (6 minutos) y tres en el repositorio (unos 4 minutos y medio). El tiempo incluye compilar y crear cada SQL Server. Las pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144).
+**Estabilidad.** La primera versión de la suite, con 6 pruebas de Angular y 36 de interfaz, pasó cuatro veces seguidas, una de ellas desde un clon limpio. Sus pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144). Esa comprobación no se ha repetido con la versión actual.
 
 ### Cobertura
 
-Medida el 23-12-2026 sobre `main`, con el rediseño y el despliegue en contenedores.
+De la misma ejecución.
 
 | | Líneas | Ramas |
 |---|--:|--:|
