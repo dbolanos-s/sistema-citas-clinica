@@ -25,3 +25,20 @@ public class OpcionesClinica
     [Required] public string ZonaHoraria { get; set; } = "America/Guayaquil";
     public TimeZoneInfo Zona => TimeZoneInfo.FindSystemTimeZoneById(ZonaHoraria);
 }
+
+/// <summary>Sección "Proxy". Cuántos servidores intermedios hay delante de la API.</summary>
+public class OpcionesProxy
+{
+    /// <summary>
+    /// 0 = nadie delante (desarrollo). 1 = Nginx (Docker Compose). 2 = la entrada de Azure y Nginx.
+    /// Con un número mayor que el real, un visitante podría falsificar su dirección IP.
+    /// </summary>
+    [Range(0, 5)] public int Saltos { get; set; }
+}
+
+/// <summary>Sección "Demo". Protege una demostración pública, donde cualquiera puede ingresar.</summary>
+public class OpcionesDemo
+{
+    /// <summary>Impide modificar médicos y permite el comando "restablecer", que borra y recarga los datos.</summary>
+    public bool Activa { get; set; }
+}

@@ -30,7 +30,7 @@ public class ApiDePrueba(string conexion, string entorno = "Pruebas", params (st
             ["ConnectionStrings:SistemaCitas"] = conexion,
             ["Jwt:Clave"] = ClaveJwt,
             ["Logging:LogLevel:Default"] = "Critical"
-        }.Concat(ajustes.Select(a => KeyValuePair.Create(a.Clave, (string?)a.Valor)))));
+        }).AddInMemoryCollection(ajustes.Select(a => KeyValuePair.Create(a.Clave, (string?)a.Valor))));
     }
 
     public async Task<T> ConBaseAsync<T>(Func<ClinicaDbContext, Task<T>> accion)
