@@ -1,101 +1,90 @@
-/* La agenda dibuja el día a escala: cada fila son 15 minutos. */
+.resumen { margin: 0.15rem 0 0; color: var(--texto-suave); }
+
+/* ---------- La semana: cuánto está ocupado cada día ---------- */
+.semana { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+.semana ol { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(max-content, 1fr)); gap: 0.25rem; margin: 0; padding: 0.25rem; list-style: none; overflow-x: auto; background: var(--papel); border-radius: 12px; }
+.semana li button { display: grid; gap: 0.3rem; width: 100%; padding: 0.55rem 0.6rem; font: inherit; line-height: 1.25; text-align: left; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.semana li button:hover { background: var(--fondo); }
+.semana li strong { white-space: nowrap; }
+.semana li strong::first-letter { text-transform: uppercase; }
+.semana li small { font-size: 0.8125rem; white-space: nowrap; color: var(--texto-suave); }
+.semana .ocupacion { height: 6px; overflow: hidden; background: var(--resaltador); border-radius: 3px; }
+.semana .ocupacion span { display: block; height: 100%; background: var(--cita); }
+.semana .vacio-dia .ocupacion { background: var(--linea); }
+.semana li button[aria-current] { color: #fff; background: var(--marca); }
+.semana li button[aria-current]:hover { background: var(--marca); }
+.semana li button[aria-current] small { color: #e4dbff; }
+.semana li button[aria-current] .ocupacion span { background: #a78bf0; }
+.saltos { display: flex; gap: 0.5rem; }
+.saltos input { width: auto; }
+
+/* ---------- El día a escala: cada fila son 15 minutos ---------- */
+.tablero { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2rem; align-items: start; }
+.tablero:not(:has(aside)) { grid-template-columns: 1fr; }
 .agenda {
-  --alto-fila: 1.6rem;
+  --alto-fila: 1.5rem;
   display: grid;
-  grid-template-columns: 3.5rem repeat(var(--columnas), minmax(13rem, 1fr));
-  gap: 0 0.75rem;
+  grid-template-columns: 3rem repeat(var(--columnas), minmax(11rem, 1fr));
+  gap: 0 0.6rem;
   overflow-x: auto;
   transition: opacity 0.15s;
 }
-.actualizando { opacity: 0.55; }
+.regla { padding-top: 3.75rem; }
+.regla span { display: block; height: calc(var(--alto-fila) * 4); font-size: 0.8125rem; text-align: right; color: var(--texto-suave); transform: translateY(-0.65em); }
+section > header { height: 3.75rem; }
+section > header h2 { margin: 0; font-size: 1.0625rem; }
+section > header p { margin: 0; font-size: 0.9375rem; color: var(--texto-suave); }
 
-.regla { padding-top: 4rem; }
-.regla span {
-  display: block;
-  height: calc(var(--alto-fila) * 4);
-  text-align: right;
-  font-size: 0.875rem;
-  color: var(--texto-suave);
-  transform: translateY(-0.7em);
-}
-
-section > header { height: 4rem; }
-section > header h2 { font-size: 1.0625rem; margin: 0; }
-section > header p { margin: 0; color: var(--texto-suave); font-size: 0.9375rem; }
-
-.dia {
-  position: relative;
-  display: grid;
-  grid-template-rows: repeat(var(--filas), var(--alto-fila));
-  background: var(--cerrado);
-  border-radius: 4px;
-}
+.dia { position: relative; display: grid; grid-template-rows: repeat(var(--filas), var(--alto-fila)); background: var(--cerrado); border-radius: 6px; }
 .dia > * { grid-column: 1; }
+.bloque { background: var(--papel); }
+.sin-atencion { grid-row: 1 / span 4; align-self: center; margin: 0; text-align: center; color: var(--texto-suave); }
 
-/* Las horas de atención son blancas, con una línea por hora. */
-.bloque {
-  background: repeating-linear-gradient(to bottom, var(--linea) 0 1px, var(--papel) 1px calc(var(--alto-fila) * 4));
-}
+.pieza { z-index: 1; display: flex; flex-direction: column; min-width: 0; margin: 1px 0; padding: 0.2rem 0.65rem; overflow: hidden; font: inherit; font-size: 0.875rem; line-height: 1.3; text-align: left; border: 0; border-radius: 4px; }
+button.pieza { cursor: pointer; }
+.pieza > * { flex-shrink: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pieza strong { font-stretch: 88%; font-size: 0.9375rem; }
+.pieza .cuando { font-variant-numeric: tabular-nums; }
+.pieza.corta { flex-direction: row; align-items: center; gap: 0.5rem; padding-block: 0; }
 
-.sin-atencion, .sin-citas {
-  grid-row: 1 / span 4;
-  max-width: none;
-  align-self: center;
-  text-align: center;
-  margin: 0;
-  color: var(--texto-suave);
-  z-index: 1;
-}
-
-.cita {
-  z-index: 1;
-  margin: 1px 4px 1px 0;
-  padding: 0.2rem 0.6rem;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  font: inherit;
-  line-height: 1.25;
-  color: #fff;
-  background: var(--petroleo);
-  border: 0;
-  border-radius: 0 6px 6px 0;
-  cursor: pointer;
-}
-.cita:hover { background: var(--petroleo-oscuro); }
-.cita > * { flex-shrink: 0; max-width: 100%; }
-.cita span { font-size: 0.875rem; }
-.cita strong, .cita .motivo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cita .cuando { font-variant-numeric: tabular-nums; }
-.cita.corta { flex-direction: row; gap: 0.5rem; padding-block: 0; align-items: center; }
+.cita { color: #fff; background: var(--cita); }
+.cita:hover { background: var(--marca); }
 .cita.sin-motivo .motivo { display: none; }
-.cita.atendida { background: var(--atendida); color: var(--texto); }
-.cita.atendida:hover { background: #b5ccc6; }
+.cita.atendida { color: var(--texto); background: var(--cita-suave); }
+.cita.atendida:hover { background: #cbbdf0; }
 
-.ahora {
-  position: absolute;
-  inset-inline: 0;
-  height: 3px;
-  background: var(--guayacan);
-  z-index: 2;
-  pointer-events: none;
-}
+/* El hueco es lo que hay que ver: va resaltado, como con marcador sobre papel. */
+.hueco { color: var(--texto); background: var(--hueco); box-shadow: inset 4px 0 var(--resaltador); }
+button.hueco:hover { background: var(--resaltador); }
+.hueco.liberado { background: var(--resaltador); }
 
-.canceladas { margin-top: 2rem; }
-.canceladas h2 { font-size: 1.0625rem; }
-.canceladas ul { list-style: none; padding: 0; margin: 0; }
+.ahora { position: absolute; inset-inline: 0; z-index: 2; height: 2px; background: var(--rojo); pointer-events: none; }
 
-/* En el teléfono, la escala estorba: cada médico pasa a ser una lista. */
+/* ---------- Lista de huecos ---------- */
+aside { display: grid; gap: 1.75rem; }
+aside h2 { margin: 0 0 0.6rem; font-size: 1.0625rem; }
+aside ul { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.lista-huecos button { display: grid; width: 100%; padding: 0.6rem 0.8rem; font: inherit; font-size: 0.9375rem; line-height: 1.35; text-align: left; color: inherit; background: var(--papel); border: 0; border-radius: 6px; box-shadow: inset 4px 0 var(--resaltador); cursor: pointer; }
+.lista-huecos button:hover { background: var(--hueco); }
+.lista-huecos button.liberado { background: var(--resaltador); }
+.lista-huecos strong { font-size: 1.125rem; }
+.lista-huecos em { font-style: normal; font-weight: 600; }
+
+@media (max-width: 1150px) { .tablero { grid-template-columns: minmax(0, 1fr); } }
+
+/* En el teléfono la escala estorba: cada médico es una lista de citas y huecos en orden. */
 @media (max-width: 720px) {
+  .semana { flex-wrap: wrap; justify-content: space-between; }
+  .semana ol { order: -1; flex: 0 0 100%; grid-template-columns: repeat(7, max-content); }
+  .saltos { order: 1; }
   .agenda { display: block; }
-  .regla, .ahora { display: none; }
-  section + section { margin-top: 1.5rem; }
+  .regla, .ahora, .lista-huecos { display: none; }
+  section + section { margin-top: 1.75rem; }
   section > header { height: auto; margin-bottom: 0.5rem; }
-  .dia { display: flex; flex-direction: column; gap: 0.5rem; background: none; }
+  .dia { display: flex; flex-direction: column; gap: 0.35rem; background: none; }
   .bloque { background: none; }
-  .bloque .solo-lector { position: static; width: auto; height: auto; clip-path: none; color: var(--texto-suave); }
-  .cita, .cita.corta { flex-direction: column; align-items: stretch; margin: 0; padding: 0.6rem 0.8rem; border-radius: 6px; }
+  .bloque .solo-lector { position: static; width: auto; height: auto; clip-path: none; font-size: 0.9375rem; color: var(--texto-suave); }
+  .pieza, .pieza.corta { flex-direction: column; align-items: stretch; gap: 0; margin: 0; padding: 0.65rem 0.85rem; border-radius: 6px; }
   .cita.sin-motivo .motivo { display: block; }
-  .sin-atencion, .sin-citas { text-align: left; align-self: start; }
+  .sin-atencion { align-self: start; text-align: left; }
 }
