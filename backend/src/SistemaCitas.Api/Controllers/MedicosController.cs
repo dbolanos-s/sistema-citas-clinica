@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaCitas.Api.Dominio;
 using SistemaCitas.Api.Dtos;
-using SistemaCitas.Api.Infraestructura;
 using SistemaCitas.Api.Servicios;
 
 namespace SistemaCitas.Api.Controllers;
@@ -21,7 +20,6 @@ public class MedicosController(IMedicoService medicos) : ControllerBase
     /// <summary>Crea el médico y su usuario de acceso.</summary>
     [HttpPost]
     [Authorize(Roles = Roles.Administrador)]
-    [BloqueadoEnDemo]
     [ProducesResponseType<MedicoDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<MedicoDto>> Crear(CrearMedicoDto datos, CancellationToken ct)
     {
@@ -31,7 +29,6 @@ public class MedicosController(IMedicoService medicos) : ControllerBase
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.Administrador)]
-    [BloqueadoEnDemo]
     public Task<MedicoDto> Actualizar(int id, ActualizarMedicoDto datos, CancellationToken ct) =>
         medicos.ActualizarAsync(id, datos, ct);
 
@@ -41,7 +38,6 @@ public class MedicosController(IMedicoService medicos) : ControllerBase
     /// <summary>Reemplaza el horario semanal completo. Día: 0 = domingo … 6 = sábado.</summary>
     [HttpPut("{id:int}/horarios")]
     [Authorize(Roles = Roles.Administrador)]
-    [BloqueadoEnDemo]
     public Task<List<BloqueHorarioDto>> GuardarHorarios(int id, GuardarHorariosDto datos, CancellationToken ct) =>
         medicos.GuardarHorariosAsync(id, datos, ct);
 

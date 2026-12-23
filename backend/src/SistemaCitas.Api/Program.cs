@@ -122,7 +122,7 @@ servicios.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<OpcionesProxy
 });
 
 // ---------- HTTP, errores y documentación ----------
-servicios.AddControllers().AddJsonOptions(o =>
+servicios.AddControllers(o => o.Filters.Add<SoloLecturaEnDemo>()).AddJsonOptions(o =>
     o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 servicios.AddProblemDetails();
 servicios.AddExceptionHandler<ManejadorExcepciones>();

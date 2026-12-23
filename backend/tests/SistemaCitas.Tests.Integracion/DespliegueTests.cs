@@ -104,22 +104,32 @@ public class DespliegueTests(ServidorSql servidor) : PruebaDeApi(servidor)
             await db.Citas.CountAsync(), await db.Pacientes.CountAsync(p => p.Nombres == "Vandalizado"))));
     }
 
+    /// <summary>Recorre las rutas reales de la API: si mañana se agrega una que escribe, también se comprueba.</summary>
     [Fact]
-    public async Task EnLaDemo_NiElAdministradorCambiaALosMedicos()
+    public async Task EnLaDemo_SePuedeIngresarYMirarPeroNadieEscribe()
     {
         await using var demo = new ApiDePrueba(Servidor.ConexionA("Integracion"), "Pruebas", ("Demo:Activa", "true"));
         var medico = await CrearMedicoAsync();
-        using var enDemo = demo.CreateClient();
-        using var normal = await ComoAdministradorAsync();
-        enDemo.DefaultRequestHeaders.Authorization = normal.DefaultRequestHeaders.Authorization;
+        var administrador = await GuardarAsync(NuevoUsuario(1));
+        var escrituras = Rutas.De(demo).Where(r => r.Metodo != "GET" && r.Ruta != "api/auth/login").ToList();
+        Assert.NotEmpty(escrituras);
 
-        var cambio = new { nombreCompleto = "Otro", especialidad = "Otra", registroProfesional = medico.RegistroProfesional, activo = false };
-        var respuesta = await enDemo.PutAsJsonAsync($"api/medicos/{medico.Id}", cambio);
-        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
-        Assert.Contains("demo", await DetalleAsync(respuesta));
-        Assert.Equal(HttpStatusCode.OK, (await enDemo.GetAsync("api/medicos")).StatusCode);
+        using var anonimo = demo.CreateClient();
+        var ingreso = await anonimo.PostAsJsonAsync("api/auth/login", new { correo = administrador.Correo, contrasena = Contrasena });
+        Assert.Equal(HttpStatusCode.OK, ingreso.StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await normal.PutAsJsonAsync($"api/medicos/{medico.Id}", cambio)).StatusCode);
+        foreach (var usuario in new[] { administrador, medico.Usuario }) // Entre los dos tienen permiso para todas.
+        {
+            using var cliente = demo.CreateClient();
+            cliente.DefaultRequestHeaders.Authorization = new("Bearer", (await CrearSesionAsync(usuario)).Token);
+            Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("api/medicos")).StatusCode);
+            foreach (var (metodo, ruta) in escrituras)
+            {
+                var solicitud = new HttpRequestMessage(new HttpMethod(metodo), ruta.Replace("{id:int}", medico.Id.ToString())) { Content = JsonContent.Create(new { }) };
+                var respuesta = await cliente.SendAsync(solicitud);
+                Assert.True(respuesta.StatusCode == HttpStatusCode.Forbidden, $"{metodo} {ruta} respondió {respuesta.StatusCode}");
+            }
+        }
     }
 
     // ---------- Detrás de un proxy ----------

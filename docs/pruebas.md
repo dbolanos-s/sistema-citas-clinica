@@ -118,17 +118,9 @@ Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las prue
 
 ## GitHub Actions
 
-[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request y en `main`. Cinco trabajos corren en paralelo, guardan sus reportes 14 días y un sexto, **Control de calidad**, falla si alguno no terminó bien.
+[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request. Cinco trabajos corren en paralelo, guardan sus reportes 14 días y un sexto, **Control de calidad**, falla si alguno no terminó bien.
 
-El despliegue puede apoyarse en él de dos formas:
-
-```yaml
-jobs:
-  pruebas:
-    uses: ./.github/workflows/pruebas.yml
-  desplegar:
-    needs: pruebas # Si algo falla, no se despliega.
-```
+En `main`, [`desplegar.yml`](../.github/workflows/desplegar.yml) llama a esas mismas pruebas antes de publicar nada. Una rama `ensayo/…` también las ejecuta, pero nunca publica: sirve para ver el control bloquear.
 
 También conviene exigir *Control de calidad* en las reglas de protección de `main`. Es un ajuste de GitHub que aún no está activado.
 

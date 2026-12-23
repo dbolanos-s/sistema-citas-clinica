@@ -39,6 +39,6 @@ public class OpcionesProxy
 /// <summary>Sección "Demo". Protege una demostración pública, donde cualquiera puede ingresar.</summary>
 public class OpcionesDemo
 {
-    /// <summary>Impide modificar médicos y permite el comando "restablecer", que borra y recarga los datos.</summary>
+    /// <summary>Rechaza toda escritura desde la API y permite el comando "restablecer", que borra y recarga los datos.</summary>
     public bool Activa { get; set; }
 }

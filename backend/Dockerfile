@@ -5,9 +5,12 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS compilar
 WORKDIR /codigo
 # Primero solo el .csproj: mientras no cambie, Docker reutiliza las dependencias ya descargadas.
 COPY src/SistemaCitas.Api/SistemaCitas.Api.csproj src/SistemaCitas.Api/
-RUN dotnet restore src/SistemaCitas.Api
+RUN dotnet restore src/SistemaCitas.Api -r linux-x64 -p:PublishReadyToRun=true
 COPY src/ src/
-RUN dotnet publish src/SistemaCitas.Api -c Release -o /publicado --no-restore -p:UseAppHost=false -p:DebugType=none
+# ReadyToRun compila también a código de máquina. La imagen pesa más, pero el primer ingreso no espera a que
+# .NET compile sobre la marcha. Importa en la nube, donde la aplicación se apaga cuando nadie la usa.
+RUN dotnet publish src/SistemaCitas.Api -c Release -o /publicado --no-restore -r linux-x64 --self-contained false \
+      -p:PublishReadyToRun=true -p:UseAppHost=false -p:DebugType=none
 
 # "chiseled": Ubuntu sin consola ni gestor de paquetes. Menos tamaño y menos cosas que atacar.
 # "extra" agrega los idiomas y las zonas horarias que necesitan SQL Server y America/Guayaquil.
