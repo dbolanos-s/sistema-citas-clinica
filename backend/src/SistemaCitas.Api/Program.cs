@@ -154,8 +154,16 @@ var app = builder.Build();
 // "migrar" y "restablecer" hacen su tarea y terminan, sin atender solicitudes.
 if (Comandos.EsComando(args))
 {
-    await Comandos.EjecutarAsync(app.Services, args);
-    return;
+    try
+    {
+        await Comandos.EjecutarAsync(app.Services, args);
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogCritical(ex, "Falló el comando {Comando}", args[0]);
+        return 1; // El despliegue lee este código: con 1, la versión nueva no recibe visitas.
+    }
 }
 
 // ---------- Orden de los middleware: cada solicitud los atraviesa de arriba abajo ----------
@@ -184,3 +192,4 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+return 0;
