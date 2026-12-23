@@ -412,26 +412,26 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 
 ---
 
-## Hito 18. Infraestructura como código y despliegue continuo
+## Hito 18. Diseño de la nube y cierre en local
 
-> Escrito el 22-12-2026. **Todavía no se ha ejecutado en Azure**: no lo cuentes como hecho hasta verlo funcionar.
+> **Es un diseño: no se validó ni se desplegó.** El proyecto se cerró como demostración local, sin gasto. En una entrevista di «lo diseñé», no «lo desplegué».
 
-**Qué se hizo.** Los recursos de Azure están descritos en archivos Bicep. Un flujo de GitHub prueba, publica, despliega y comprueba. Otro vuelve a la versión anterior.
+**Qué se hizo.** Los recursos de Azure están descritos en archivos Bicep. Un flujo de GitHub probaría, publicaría, desplegaría y comprobaría. Otro volvería a la versión anterior. Están en `diseno-azure`, fuera de donde GitHub los ejecutaría.
 
 **Por qué en archivos y no con clics.** Un archivo se revisa, se repite y se borra completo. Nadie recuerda qué casillas marcó hace tres meses.
 
-**Desplegar sin que nadie lo note.** La versión nueva se crea sin visitas, con su propia dirección. Se comprueba ahí. Solo entonces se mueven las visitas. La anterior queda lista, y volver es mover las visitas otra vez.
+**Cómo se desplegaría sin que nadie lo note.** La versión nueva se crea sin visitas, con su propia dirección. Se comprueba ahí. Solo entonces se mueven las visitas. La anterior queda lista, y volver es mover las visitas otra vez.
 
-**Nadie guarda contraseñas de Azure.** GitHub firma un pase que dura minutos y dice "vengo de este repositorio y este ambiente". Azure lo comprueba. La API entra a la base de la misma forma, con su identidad.
+**Nadie guardaría contraseñas de Azure.** GitHub firma un pase que dura minutos y dice "vengo de este repositorio y este ambiente". Azure lo comprueba. La API entra a la base de la misma forma, con su identidad.
 
-**Lee, en orden:** `infra/principal.bicep`, `infra/base.bicep`, `infra/app.bicep`, `.github/workflows/desplegar.yml` y `volver.yml`.
+**Lee, en orden:** `README.md`, `principal.bicep`, `base.bicep`, `app.bicep`, `desplegar.yml` y `volver.yml`, todos en `diseno-azure`.
 
 **Preguntas de entrevista**
 
 1. *¿Qué ventaja tiene OIDC sobre guardar una clave en GitHub?* Una clave robada sirve durante meses. El pase caduca en minutos y solo vale para este repositorio y ambiente.
-2. *¿Por qué publicas la imagen que probaste y no construyes otra?* Entre las dos construcciones puede cambiar una dependencia. Desplegaría algo que nadie probó.
+2. *¿Por qué publicarías la imagen que probaste y no otra nueva?* Entre las dos construcciones puede cambiar una dependencia. Desplegaría algo que nadie probó.
 3. *¿Por qué el flujo de vuelta atrás no repite las pruebas?* Esa versión ya las pasó, y durante una falla importa el tiempo.
-4. *¿Cómo evitas una factura sorpresa?* Una sola copia como máximo, apagado sin visitas, una base que se pausa al llegar al límite y una cuenta con límite de gasto. La alerta avisa, pero no detiene nada.
+4. *¿Cómo evitarías una factura sorpresa?* Una sola copia como máximo, apagado sin visitas, una base que se pausa al llegar al límite y una cuenta con límite de gasto. La alerta avisa, pero no detiene nada.
 5. *¿Por qué no comprobar la base en la salud que consulta la plataforma?* La mantendría despierta y agotaría el límite gratuito.
 
-**Tu turno.** En `infra/base.bicep`, busca los permisos de la identidad de GitHub. Explica por escrito qué podría hacer alguien que lograra ejecutar código en ese flujo y qué no. Después piensa por qué conviene limitar el ambiente `demo` a la rama `main`.
+**Tu turno.** En `diseno-azure/base.bicep`, busca los permisos de la identidad de GitHub. Explica por escrito qué podría hacer alguien que lograra ejecutar código en ese flujo y qué no. Después piensa por qué conviene limitar el ambiente `demo` a la rama `main`.

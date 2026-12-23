@@ -41,7 +41,7 @@ Cada caso se prueba en el nivel más barato que pueda detectar el fallo.
 | Integración | 69 | ¿Migraciones, restricciones, permisos, bloqueo y despliegue funcionan de verdad? | Si la interfaz usa bien la API |
 | API | 32 solicitudes, 105 comprobaciones | ¿Un cliente externo puede completar un caso real? | Los casos límite |
 | Interfaz | 43 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
-| Contenedores | API e Interfaz, más 11 comprobaciones | ¿Las imágenes que se publicarían funcionan igual? | Si la nube está bien configurada |
+| Contenedores | API e Interfaz, más 11 comprobaciones | ¿La aplicación en contenedores funciona igual? | Cómo se comportaría en la nube |
 | Angular | 24 | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? | Lo demás de la interfaz |
 
 Algunas decisiones:
@@ -118,9 +118,7 @@ Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las prue
 
 ## GitHub Actions
 
-[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request. Cinco trabajos corren en paralelo, guardan sus reportes 14 días y un sexto, **Control de calidad**, falla si alguno no terminó bien.
-
-En `main`, [`desplegar.yml`](../.github/workflows/desplegar.yml) llama a esas mismas pruebas antes de publicar nada. Una rama `ensayo/…` también las ejecuta, pero nunca publica: sirve para ver el control bloquear.
+[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request y en cada cambio de `main`. Cinco trabajos corren en paralelo, guardan sus reportes 14 días y un sexto, **Control de calidad**, falla si alguno no terminó bien. No publica ni despliega nada.
 
 También conviene exigir *Control de calidad* en las reglas de protección de `main`. Es un ajuste de GitHub que aún no está activado.
 

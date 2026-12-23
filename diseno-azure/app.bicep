@@ -1,3 +1,4 @@
+// DISEÑO SIN VALIDAR NI DESPLEGAR. Nunca se ejecutó en Azure. Ver README.md de esta carpeta.
 // La aplicación y sus dos tareas. La despliega .github/workflows/desplegar.yml en cada cambio de main.
 // No contiene claves: apunta a Key Vault, y Azure las entrega a los contenedores.
 param proyecto string = 'cabida'

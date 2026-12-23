@@ -1,9 +1,11 @@
 ﻿<#
+  DISEÑO SIN VALIDAR NI EJECUTAR. Con -Aplicar crearía recursos que pueden costar dinero.
+
   Prepara Azure una sola vez: grupo de recursos, base, claves, identidades, logs y aviso de gasto.
   Sin -Aplicar solo MUESTRA lo que crearía. Antes ejecuta "az login" (la contraseña la escribes tú, en el navegador).
 
-  Ver:      .\scripts\preparar-azure.ps1 -Region eastus2 -Correo tu@correo
-  Crear:    .\scripts\preparar-azure.ps1 -Region eastus2 -Correo tu@correo -Aplicar
+  Ver:      .\diseno-azure\preparar-azure.ps1 -Region eastus2 -Correo tu@correo
+  Crear:    .\diseno-azure\preparar-azure.ps1 -Region eastus2 -Correo tu@correo -Aplicar
 #>
 param(
     [Parameter(Mandatory)][string]$Region,
@@ -12,7 +14,6 @@ param(
     [switch]$Aplicar
 )
 $ErrorActionPreference = 'Stop'
-$raiz = Split-Path -Parent $PSScriptRoot
 
 function New-Clave([int]$Bytes) {
     $datos = New-Object byte[] $Bytes
@@ -42,7 +43,7 @@ foreach ($k in $valores.Keys) { $parametros[$k] = @{ value = $valores[$k] } }
 $json = @{ '$schema' = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#'; contentVersion = '1.0.0.0'; parameters = $parametros } | ConvertTo-Json -Depth 5
 [IO.File]::WriteAllText($archivo, $json)
 try {
-    $comunes = @('-n', 'cabida-base', '-l', $Region, '-f', (Join-Path $raiz 'infra/principal.bicep'), '-p', "@$archivo")
+    $comunes = @('-n', 'cabida-base', '-l', $Region, '-f', (Join-Path $PSScriptRoot 'principal.bicep'), '-p', "@$archivo")
     if (-not $Aplicar) {
         az deployment sub what-if @comunes
         if ($LASTEXITCODE -ne 0) { throw 'Azure rechazó la plantilla.' }

@@ -1,3 +1,4 @@
+# DISEÑO SIN VALIDAR NI EJECUTAR. GitHub solo ejecuta lo que está en .github/workflows: aquí no hace nada.
 # Mueve las visitas a una versión anterior. No compila ni repite las pruebas: esa versión ya las pasó,
 # y en una emergencia importan los segundos. No toca la base (ver docs/despliegue.md).
 name: Volver a una versión anterior

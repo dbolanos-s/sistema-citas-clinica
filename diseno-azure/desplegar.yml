@@ -1,3 +1,4 @@
+# DISEÑO SIN VALIDAR NI EJECUTAR. GitHub solo ejecuta lo que está en .github/workflows: aquí no hace nada.
 # main → pruebas → publicar imágenes → desplegar sin visitas → comprobar → mover las visitas.
 # Si algo falla, los pasos siguientes no se ejecutan y la versión anterior sigue atendiendo.
 name: Desplegar
@@ -90,7 +91,7 @@ jobs:
           ACTIVA: ${{ steps.antes.outputs.activa }}
         run: |
           sufijo="c${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          url=$(az deployment group create -g "$GRUPO" -n "app-$sufijo" -f infra/app.bicep \
+          url=$(az deployment group create -g "$GRUPO" -n "app-$sufijo" -f diseno-azure/app.bicep \
             -p version="$GITHUB_SHA" sufijo="$sufijo" revisionActiva="$ACTIVA" --query properties.outputs.direccion.value -o tsv)
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "nueva=$APP--$sufijo" >> "$GITHUB_OUTPUT"
