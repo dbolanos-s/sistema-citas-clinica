@@ -1,6 +1,6 @@
 # Plan: Sistema de citas y gestión clínica
 
-> Plan de la primera versión. La suite de pruebas, que aquí figura como etapa posterior, ya existe: ver [pruebas.md](pruebas.md).
+> Plan de la primera versión. La suite de pruebas, que aquí figura como etapa posterior, ya existe: ver [pruebas.md](pruebas.md). La interfaz se rediseñó después y el sistema se llama Cabida: ver [diseno.md](diseno.md).
 
 ## Problema y objetivo
 

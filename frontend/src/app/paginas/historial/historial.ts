@@ -6,7 +6,7 @@ import { AvisosService } from '../../compartido/avisos.service';
 import { ApiService } from '../../core/api.service';
 import { Carga } from '../../core/carga';
 import { mensajeDeError } from '../../core/errores';
-import { diaLargo, fechaSimple, hora } from '../../core/fechas';
+import { diaLargo, edad, fechaSimple, hora } from '../../core/fechas';
 import { Cita, EntradaHistorial, Paciente } from '../../core/modelos';
 import { SesionService } from '../../core/sesion.service';
 
@@ -22,23 +22,24 @@ import { SesionService } from '../../core/sesion.service';
     } @else if (!datos.datos()) {
       <p class="cargando" role="status">Cargando el historial…</p>
     } @else if (datos.datos(); as d) {
-      <div class="encabezado">
-        <h1>{{ d.paciente.nombres }} {{ d.paciente.apellidos }}</h1>
-        <a class="boton-claro" routerLink="/pacientes">Volver a pacientes</a>
-      </div>
-      <p>Cédula {{ d.paciente.cedula }}. Nació el {{ fechaSimple(d.paciente.fechaNacimiento) }}.</p>
+      <a routerLink="/pacientes">Volver a pacientes</a>
+      <h1 class="nombre">{{ d.paciente.nombres }} {{ d.paciente.apellidos }}</h1>
+      <p class="datos">{{ edad(d.paciente.fechaNacimiento) }} años, nació el {{ fechaSimple(d.paciente.fechaNacimiento) }}. Cédula {{ d.paciente.cedula }}.</p>
 
       <div class="historial" [class.con-formulario]="sesion.esMedico()">
         <section aria-labelledby="titulo-entradas">
           <h2 id="titulo-entradas">Historial clínico</h2>
           @for (e of d.entradas; track e.id) {
             <article class="entrada">
-              <h3>{{ e.diagnostico }}</h3>
-              <p class="ayuda">{{ diaLargo(e.registradaEn) }}, {{ e.medico }} ({{ e.especialidad }})</p>
-              <p><strong>Tratamiento:</strong> {{ e.tratamiento }}</p>
-              @if (e.notas) {
-                <p><strong>Notas:</strong> {{ e.notas }}</p>
-              }
+              <p class="fecha">{{ diaLargo(e.registradaEn) }}</p>
+              <div>
+                <h3>{{ e.diagnostico }}</h3>
+                <p class="ayuda">{{ e.medico }}, {{ e.especialidad }}</p>
+                <p><strong>Tratamiento:</strong> {{ e.tratamiento }}</p>
+                @if (e.notas) {
+                  <p><strong>Notas:</strong> {{ e.notas }}</p>
+                }
+              </div>
             </article>
           } @empty {
             <p class="vacio">Este paciente aún no tiene entradas.</p>
@@ -66,6 +67,16 @@ import { SesionService } from '../../core/sesion.service';
       </div>
     }
   `,
+  styles: `
+    .nombre { margin-top: 0.75rem; }
+    .datos { margin: 0.35rem 0 0; color: var(--texto-suave); }
+    .entrada { display: grid; grid-template-columns: 9rem 1fr; gap: 0.25rem 1.5rem; padding: 1.25rem 0; border-top: 1px solid var(--borde); }
+    .entrada p { margin: 0.35rem 0 0; }
+    .entrada .fecha { margin: 0; font-weight: 600; line-height: 1.35; }
+    .entrada .fecha::first-letter { text-transform: uppercase; }
+    .entrada h3 { font-size: 1.1875rem; line-height: 1.3; }
+    @media (max-width: 720px) { .entrada { grid-template-columns: 1fr; } }
+  `,
 })
 export class Historial implements OnInit {
   private readonly api = inject(ApiService);
@@ -76,6 +87,7 @@ export class Historial implements OnInit {
   readonly id = input.required({ transform: numberAttribute });
   readonly cita = input<string>();
 
+  protected readonly edad = edad;
   protected readonly hora = hora;
   protected readonly diaLargo = diaLargo;
   protected readonly fechaSimple = fechaSimple;
