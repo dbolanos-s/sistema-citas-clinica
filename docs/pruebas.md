@@ -63,7 +63,7 @@ Medidos el 22-12-2026 en un portátil con Windows 11, 12 hilos y Docker Desktop.
 | API | 105 de 105 comprobaciones | 46 a 48 s |
 | Interfaz | 42 de 42 | 124 s |
 
-**Con el despliegue en contenedores** (22-12-2026, por la noche, con otros contenedores en marcha en el equipo) la suite completa pasó entera una vez, en unos 10 minutos: unitarias 93 de 93 (27 s), Angular 24 de 24 (65 s, con la instalación de dependencias), integración 69 de 69 (132 s), API 105 de 105 (64 s), interfaz 43 de 43 (165 s) y contenedores (154 s). La cobertura de servicios no cambió. La de toda la API es de 98,0 % de líneas y 91,9 % de ramas con integración, y 45,3 % solo con unitarias, porque el código nuevo de despliegue se prueba con integración.
+**Con el despliegue en contenedores** (22-12-2026, por la noche, con otros contenedores en marcha en el equipo) la suite completa pasó entera una vez, en unos 10 minutos: unitarias 93 de 93 (27 s), Angular 24 de 24 (65 s, con la instalación de dependencias), integración 69 de 69 (132 s), API 105 de 105 (64 s), interfaz 43 de 43 (165 s) y contenedores (154 s).
 
 La tabla es de las versiones anteriores. Las filas de Angular e Interfaz son de la versión rediseñada, medida una vez con la aplicación de desarrollo también abierta. Con ella, la suite completa pasó entera.
 
@@ -71,12 +71,16 @@ Antes del rediseño, con 6 pruebas de Angular y 36 de interfaz, la suite complet
 
 ### Cobertura
 
+Medida el 23-12-2026 sobre `main`, con el rediseño y el despliegue en contenedores.
+
 | | Líneas | Ramas |
 |---|--:|--:|
 | **Servicios, solo con unitarias** (meta: 70 % de líneas) | **99,1 %** | 93,6 % |
 | Servicios, con integración | 100 % | 94,6 % |
-| Toda la API, solo con unitarias | 52,4 % | 63,4 % |
-| Toda la API, con integración | 99,7 % | 93,2 % |
+| Toda la API, solo con unitarias | 45,2 % | 48,4 % |
+| Toda la API, con integración | 98,0 % | 92,1 % |
+
+Antes del despliegue, toda la API llegaba al 99,7 % de líneas con integración y al 52,4 % solo con unitarias. Bajó porque el código nuevo de despliegue se prueba sobre todo con integración.
 
 Solo se excluyen las migraciones, que genera EF Core. La suite falla si los servicios bajan del 70 %. **La interfaz de Angular no tiene cobertura medida**: Playwright recorre sus páginas principales, pero no cuenta líneas.
 
