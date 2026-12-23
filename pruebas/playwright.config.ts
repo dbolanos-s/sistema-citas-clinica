@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 // Se ejecuta con "node scripts/pruebas.mjs interfaz", que antes levanta una API y una base desechables.
 if (!process.env.API_URL) throw new Error('Usa: node scripts/pruebas.mjs interfaz');
 
-const WEB = 'http://localhost:4300'; // Distinto del 4200 de desarrollo.
+// Con WEB_URL, prueba una aplicación que ya está en marcha (los contenedores). Sin ella, levanta Angular aquí.
+const WEB = process.env.WEB_URL ?? 'http://localhost:4300'; // Distinto del 4200 de desarrollo.
 
 export default defineConfig({
   testDir: 'interfaz',
@@ -25,7 +26,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
+  webServer: process.env.WEB_URL ? undefined : {
     // La misma compilación optimizada que se publicaría.
     command: 'node node_modules/@angular/cli/bin/ng.js serve --configuration production --port 4300 --proxy-config ../pruebas/interfaz/proxy.json',
     cwd: '../frontend',

@@ -1,0 +1,11 @@
+# Lista de permitidos, como en backend/.dockerignore.
+*
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!src
+!public
+!nginx
+**/*.spec.ts
