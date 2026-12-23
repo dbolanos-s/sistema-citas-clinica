@@ -50,7 +50,17 @@ Angular (4200) ──/api──► Controladores ──► Servicios ──► R
 
 El modelo de datos y las decisiones de diseño están en [docs/plan.md](docs/plan.md). La guía de estudio, en [docs/aprendizaje.md](docs/aprendizaje.md).
 
-## Cómo ejecutarlo
+## Verlo en marcha solo con Docker
+
+Con el paso 1 de abajo hecho, un comando levanta la web, la API y la base en contenedores. No hace falta .NET ni Node para esto, salvo para ese primer paso.
+
+```powershell
+docker compose -f docker-compose.completo.yml up --build --wait
+```
+
+Abre <http://localhost:8080>. La arquitectura, la configuración, los logs y cómo volver a una versión anterior están en **[docs/despliegue.md](docs/despliegue.md)**.
+
+## Cómo ejecutarlo para desarrollar
 
 **Requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), Node 22.22.3, 24.15 o 26 en adelante, y Docker Desktop en marcha. Los puertos 1433, 5080 y 4200 deben estar libres. Los comandos son para PowerShell, desde la carpeta del proyecto.
 
@@ -104,7 +114,7 @@ Para usar Swagger con tu sesión: ejecuta `POST /api/auth/login`, copia el `toke
 
 ## Pruebas
 
-Un comando ejecuta los cinco niveles y mide la cobertura. Necesita Docker en marcha y el paso 1 de arriba. No usa tu base de desarrollo: crea un SQL Server desechable y lo borra al terminar.
+Un comando ejecuta los seis niveles y mide la cobertura. Necesita Docker en marcha y el paso 1 de arriba. No usa tu base de desarrollo: crea un SQL Server desechable y lo borra al terminar.
 
 ```powershell
 node scripts/pruebas.mjs todo
@@ -117,6 +127,7 @@ node scripts/pruebas.mjs todo
 | `integracion` | xUnit y Testcontainers | ¿La API, los permisos y SQL Server funcionan juntos, también con solicitudes simultáneas? |
 | `api` | Postman y Newman | ¿Un cliente externo puede usar la API? |
 | `interfaz` | Playwright y axe | ¿Cada rol puede hacer su trabajo en el navegador? |
+| `contenedores` | Docker Compose, Newman y Playwright | ¿Las imágenes que se publicarían funcionan igual? |
 
 Para ejecutar solo uno: `node scripts/pruebas.mjs unitarias`. La estrategia, los resultados medidos y cómo se comprobó que las pruebas detectan fallos están en **[docs/pruebas.md](docs/pruebas.md)**.
 
@@ -138,8 +149,8 @@ Además, `node scripts/verificar-api.mjs` comprueba permisos y concurrencia cont
 
 ## Límites de esta versión
 
-- Solo funciona en local, por HTTP. El despliegue (imágenes de Docker y Azure) es una etapa posterior.
-- La API se conecta como `sa`. En un despliegue debe usar un usuario con permisos mínimos.
+- Funciona en local. Está preparada en contenedores, pero todavía no está publicada en la nube.
+- En desarrollo, la API se conecta como `sa`. En los contenedores usa un usuario con permisos mínimos.
 - El token se guarda en `sessionStorage`. Una cookie `HttpOnly` protegería mejor frente a XSS.
 - No hay recuperación de contraseña, renovación del token, ni pantalla para administrar usuarios de recepción.
 - No se registra quién consulta un historial. Un sistema real lo necesita.
