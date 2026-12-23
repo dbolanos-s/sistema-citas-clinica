@@ -1,0 +1,95 @@
+# La aplicación completa en contenedores, parecida a como queda en la nube:
+#
+#   docker compose -f docker-compose.completo.yml up --build --wait
+#
+# Después abre http://localhost:8080. No choca con docker-compose.yml, que sigue siendo el de desarrollo:
+# usa otro nombre de proyecto, otra base y otro puerto, así que pueden estar en marcha a la vez.
+name: citas-completo
+
+x-api: &api
+  image: ${IMAGEN_API:-citas-api:local}
+  build:
+    context: backend
+    args:
+      VERSION: ${VERSION:-local}
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Define ACCEPT_EULA en .env}
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Define MSSQL_SA_PASSWORD en .env}
+    # Sin "ports": solo los otros contenedores llegan a la base.
+    volumes:
+      - datos-sql:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  # Prepara la base y termina. Es el único que usa la cuenta con todos los permisos.
+  migrador:
+    <<: *api
+    command: ["migrar"]
+    environment:
+      ConnectionStrings__SistemaCitas: Server=db;Database=SistemaCitas;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      UsuarioApi__Nombre: citas_api
+      UsuarioApi__Contrasena: ${SQL_API_PASSWORD:?Falta SQL_API_PASSWORD en .env. Ejecuta scripts/preparar-entorno.ps1}
+      Seed__ContrasenaDemo: ${SEED_CONTRASENA_DEMO:-}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    environment: &entorno-api
+      ConnectionStrings__SistemaCitas: Server=db;Database=SistemaCitas;User Id=citas_api;Password=${SQL_API_PASSWORD};TrustServerCertificate=True
+      Jwt__Clave: ${JWT_CLAVE:?Define JWT_CLAVE en .env}
+      Proxy__Saltos: 1 # Nginx.
+      Seguridad__IntentosLoginPorMinuto: ${INTENTOS_LOGIN_POR_MINUTO:-10}
+      Demo__Activa: ${DEMO_ACTIVA:-false}
+    read_only: true # La API no escribe archivos. Si alguien entra, tampoco puede.
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    depends_on:
+      migrador: { condition: service_completed_successfully }
+
+  # Tarea manual que devuelve la demo a su estado inicial (exige DEMO_ACTIVA=true):
+  #   docker compose -f docker-compose.completo.yml run --rm restablecer
+  restablecer:
+    <<: *api
+    profiles: [tareas]
+    command: ["restablecer"]
+    environment:
+      <<: *entorno-api
+      Seed__ContrasenaDemo: ${SEED_CONTRASENA_DEMO:-}
+
+  web:
+    image: ${IMAGEN_WEB:-citas-web:local}
+    build:
+      context: frontend
+      args:
+        VERSION: ${VERSION:-local}
+    environment:
+      API_DESTINO: api:8081
+    ports:
+      - "127.0.0.1:${PUERTO_WEB:-8080}:8080"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Pregunta a través de Nginx, así que comprueba la cadena completa: web, API y base.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/salud/lista"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    depends_on:
+      api: { condition: service_started, restart: true }
+
+volumes:
+  datos-sql:

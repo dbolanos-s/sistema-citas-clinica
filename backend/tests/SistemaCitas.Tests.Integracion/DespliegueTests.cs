@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -119,6 +120,44 @@ public class DespliegueTests(ServidorSql servidor) : PruebaDeApi(servidor)
         Assert.Equal(HttpStatusCode.OK, (await enDemo.GetAsync("api/medicos")).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await normal.PutAsJsonAsync($"api/medicos/{medico.Id}", cambio)).StatusCode);
+    }
+
+    // ---------- Detrás de un proxy ----------
+
+    [Fact]
+    public async Task ElLimiteDeIngresoCuentaPorVisitante_YNoSeEsquivaInventandoUnaDireccion()
+    {
+        await using var api = new ApiDePrueba(Servidor.ConexionA("Integracion"), "Pruebas", ("Proxy:Saltos", "1"));
+        await using var trasProxy = api.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddTransient<IStartupFilter, VieneDelProxy>()));
+        using var cliente = trasProxy.CreateClient();
+
+        // El proxy agrega la dirección real al final; lo anterior lo escribió el visitante.
+        async Task<HttpStatusCode> IntentarAsync(string direcciones)
+        {
+            var solicitud = new HttpRequestMessage(HttpMethod.Post, "api/auth/login")
+            {
+                Content = JsonContent.Create(new { correo = "nadie@example.com", contrasena = "x" })
+            };
+            solicitud.Headers.Add("X-Forwarded-For", direcciones);
+            return (await cliente.SendAsync(solicitud)).StatusCode;
+        }
+
+        for (var i = 1; i <= 10; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await IntentarAsync($"198.51.100.{i}, 203.0.113.7"));
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, await IntentarAsync("198.51.100.99, 203.0.113.7"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await IntentarAsync("203.0.113.8")); // Otro visitante no paga por él.
+    }
+
+    /// <summary>En las pruebas no hay red. Esto simula que la solicitud llega desde un contenedor vecino.</summary>
+    private sealed class VieneDelProxy : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> siguiente) => app =>
+        {
+            app.Use((http, seguir) => { http.Connection.RemoteIpAddress = IPAddress.Parse("172.18.0.5"); return seguir(http); });
+            siguiente(app);
+        };
     }
 
     // ---------- Logs sin datos personales ----------

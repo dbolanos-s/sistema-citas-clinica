@@ -1,6 +1,6 @@
 ﻿<#
   Prepara los secretos locales. No modifica nada fuera de tu equipo.
-    1. Crea .env con claves aleatorias (si ya existe, lo respeta).
+    1. Crea .env con claves aleatorias (si ya existe, lo respeta y solo agrega las que falten).
     2. Copia los valores que necesita la API a "dotnet user-secrets".
 
   Uso:  .\scripts\preparar-entorno.ps1 -AceptoEulaSqlServer
@@ -28,11 +28,16 @@ if (-not (Test-Path $rutaEnv)) {
     $texto = [IO.File]::ReadAllText((Join-Path $raiz '.env.example'))
     $texto = $texto -replace '(?m)^ACCEPT_EULA=.*$', 'ACCEPT_EULA=Y'
     $texto = $texto -replace '(?m)^MSSQL_SA_PASSWORD=.*$', ('MSSQL_SA_PASSWORD=Aa1' + (New-ClaveAleatoria 24))
+    $texto = $texto -replace '(?m)^SQL_API_PASSWORD=.*$', ('SQL_API_PASSWORD=Aa1' + (New-ClaveAleatoria 24))
     $texto = $texto -replace '(?m)^JWT_CLAVE=.*$', ('JWT_CLAVE=' + (New-ClaveAleatoria 64))
     [IO.File]::WriteAllText($rutaEnv, $texto)
     Write-Host 'Creado .env con claves aleatorias.'
 } else {
     Write-Host '.env ya existe; se usan sus valores.'
+    if ([IO.File]::ReadAllText($rutaEnv) -notmatch '(?m)^SQL_API_PASSWORD=') {
+        [IO.File]::AppendAllText($rutaEnv, "`nSQL_API_PASSWORD=Aa1" + (New-ClaveAleatoria 24) + "`n")
+        Write-Host 'Agregada SQL_API_PASSWORD, que usa docker-compose.completo.yml.'
+    }
 }
 
 $valores = @{}

@@ -1,2 +1,5 @@
 * text=auto
 *.png binary
+# Se usan dentro de contenedores Linux: siempre con fin de línea de Linux.
+Dockerfile text eol=lf
+*.template text eol=lf

@@ -1,0 +1,53 @@
+# Sirve Angular y reenvía /api a la API. El navegador ve una sola dirección, así que no hace falta CORS.
+
+# La ruta SIN los parámetros: "?buscar=" lleva nombres y cédulas, y no debe quedar en los logs.
+map $request_uri $ruta { "~^(?<limpia>[^?]*)" $limpia; }
+map $http_x_forwarded_proto $hsts { default ""; https "max-age=31536000"; }
+
+log_format citas escape=json
+  '{"fecha":"$time_iso8601","metodo":"$request_method","ruta":"$ruta","estado":$status,'
+  '"segundos":$request_time,"bytes":$body_bytes_sent,"solicitud":"$request_id"}';
+
+server {
+  listen 8080;
+  server_tokens off;
+  root /usr/share/nginx/html;
+  access_log /dev/stdout citas;
+  # Los mensajes de nivel "error" copian la dirección completa, con parámetros. Los fallos de la API
+  # se ven igual en el registro de arriba, como estado 502 o 504.
+  error_log /dev/stderr crit;
+
+  client_max_body_size 100k;
+  gzip on;
+  gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy no-referrer always;
+  add_header Strict-Transport-Security $hsts always;
+  # Solo se ejecutan scripts de este mismo sitio. Angular inserta estilos en la página: por eso 'unsafe-inline' en style-src.
+  add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+  location ~ ^/(api|salud)/ {
+    access_log /dev/stdout citas;
+    proxy_pass http://${API_DESTINO};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-ID $request_id;
+    # Agrega la dirección de quien se conecta al final de la lista. La API solo confía en los últimos saltos.
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 150s; # La base gratuita de Azure tarda cerca de un minuto en despertar.
+  }
+
+  # Angular pone un código en el nombre de estos archivos: si cambian, cambia el nombre.
+  location ~* "-[A-Z0-9]{8}\.(js|css|woff2)$" {
+    expires 1y;
+    access_log off;
+  }
+
+  # Cualquier otra ruta es de Angular (/agenda, /pacientes/3/historial). no-cache = preguntar siempre si hay versión nueva.
+  location / {
+    try_files $uri /index.html;
+    expires -1;
+  }
+}

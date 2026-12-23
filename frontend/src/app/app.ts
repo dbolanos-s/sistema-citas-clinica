@@ -1,12 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
+import { AvisoDemo } from './compartido/aviso-demo';
 import { AvisosService } from './compartido/avisos.service';
 import { SesionService } from './core/sesion.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AvisoDemo],
   template: `
     @if (sesion.usuario(); as usuario) {
       <a class="saltar" href="#contenido" (click)="irAlContenido($event)">Saltar al contenido</a>
@@ -28,6 +29,7 @@ import { SesionService } from './core/sesion.service';
         </div>
       </header>
     }
+    <app-aviso-demo />
     <main id="contenido" tabindex="-1"><router-outlet /></main>
     <div class="aviso" role="status">
       @if (avisos.texto(); as texto) {

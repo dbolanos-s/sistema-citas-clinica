@@ -1,0 +1,9 @@
+# Lista de permitidos: se excluye todo y se vuelve a incluir solo lo que la imagen necesita.
+# Así un archivo nuevo con secretos no entra por descuido.
+*
+!src
+**/bin
+**/obj
+**/launchSettings.json
+**/appsettings.*.json
+**/*.user
