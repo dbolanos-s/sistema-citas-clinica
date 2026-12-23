@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { Carga } from '../../core/carga';
 import { mensajeDeError } from '../../core/errores';
 import { fechaIso, hora, minutosEntre } from '../../core/fechas';
+import { Hueco } from '../../core/huecos';
 import { Cita, Espacio, Medico, Paciente } from '../../core/modelos';
 
 /** Sirve para reservar (sin cita) y para reprogramar (con cita). */
@@ -19,6 +20,8 @@ export class FormularioCita implements OnInit {
   private readonly avisos = inject(AvisosService);
 
   readonly cita = input<Cita>();
+  /** Si se abre desde un hueco, el médico, la fecha y la hora ya vienen elegidos. */
+  readonly hueco = input<Hueco>();
   readonly fechaInicial = input.required<string>();
   readonly cerrado = output<void>();
   readonly guardada = output<Cita>();
@@ -62,17 +65,25 @@ export class FormularioCita implements OnInit {
       this.duracion.set(minutosEntre(cita.inicio, cita.fin));
     } else {
       this.fecha.set(this.fechaInicial() < this.hoy ? this.hoy : this.fechaInicial());
+      const hueco = this.hueco();
+      if (hueco) {
+        this.medicoId.set(hueco.medicoId);
+        this.duracion.set(Math.min(30, hueco.minutos));
+      }
       this.medicos.ejecutar(() => this.api.medicos());
       this.buscarPacientes('');
     }
   }
 
-  protected cargarEspacios(): void {
+  protected async cargarEspacios(): Promise<void> {
     const medicoId = this.medicoId();
     const fecha = this.fecha();
     this.inicio.set('');
     if (medicoId && fecha) {
-      this.espacios.ejecutar(() => this.api.disponibilidad(medicoId, fecha, this.duracion(), this.cita()?.id));
+      await this.espacios.ejecutar(() => this.api.disponibilidad(medicoId, fecha, this.duracion(), this.cita()?.id));
+      const hueco = this.hueco();
+      const sugerida = hueco && this.espacios.datos()?.find((e) => Date.parse(e.inicio) === Date.parse(hueco.inicio));
+      if (sugerida && !this.inicio()) this.inicio.set(sugerida.inicio);
     }
   }
 

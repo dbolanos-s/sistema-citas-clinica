@@ -28,6 +28,21 @@ export function sumarDias(fecha: string, dias: number): string {
 /** 0 = domingo … 6 = sábado. */
 export const diaDeLaSemana = (fecha: string): number => new Date(`${fecha}T12:00:00Z`).getUTCDay();
 
+/** El lunes de la semana de esa fecha. */
+export const lunesDe = (fecha: string): string => sumarDias(fecha, -((diaDeLaSemana(fecha) + 6) % 7));
+
+/** "lun 4" o "lun, 4 de ene" para espacios pequeños. */
+export const diaCorto = (fecha: string, conMes = false): string =>
+  new Intl.DateTimeFormat('es-EC', { timeZone: 'UTC', weekday: 'short', day: 'numeric', ...(conMes && { month: 'short' }) }).format(
+    new Date(`${fecha}T12:00:00Z`),
+  );
+
+/** Años cumplidos hoy. */
+export function edad(nacimiento: string, hoy = fechaIso()): number {
+  const [a, b] = [nacimiento, hoy].map((f) => f.split('-').map(Number));
+  return b[0] - a[0] - Number(b[1] < a[1] || (b[1] === a[1] && b[2] < a[2]));
+}
+
 /** Minutos desde la medianoche: "08:30" o "08:30:00" → 510. */
 export function aMinutos(horaTexto: string): number {
   const [h, m] = horaTexto.split(':').map(Number);
