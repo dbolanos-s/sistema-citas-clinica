@@ -8,7 +8,7 @@
         <select (change)="medicoId.set(+$any($event.target).value || null)">
           <option value="">Elige un médico</option>
           @for (m of medicos.datos(); track m.id) {
-            <option [value]="m.id">{{ m.nombreCompleto }} ({{ m.especialidad }})</option>
+            <option [value]="m.id" [selected]="m.id === medicoId()">{{ m.nombreCompleto }} ({{ m.especialidad }})</option>
           }
         </select>
       </label>

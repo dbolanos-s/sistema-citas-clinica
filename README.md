@@ -1,15 +1,18 @@
-# Sistema de citas y gestión clínica
+# Cabida
 
-Aplicación web para una clínica pequeña: agenda de citas sin solapamientos, pacientes, médicos con sus horarios e historial clínico con acceso según el rol.
+![Cabida](docs/marca/cabida.png)
+
+**La agenda que encuentra dónde cabe cada paciente.** Aplicación web para una clínica pequeña: citas sin solapamientos, pacientes, médicos con sus horarios e historial clínico con acceso según el rol.
 
 **Backend:** ASP.NET Core 10, Entity Framework Core y SQL Server. **Frontend:** Angular 22 con TypeScript.
 
 > Proyecto de portafolio de Doménica Bolaños. Todos los datos son ficticios. No está preparado para datos reales de pacientes.
 
-![Agenda del día, con una columna por médico](docs/capturas/agenda.jpg)
+![Agenda del día: las citas en violeta y el tiempo libre resaltado en amarillo](docs/capturas/agenda.jpg)
 
 ## Qué hace
 
+- **Muestra el tiempo libre y ayuda a llenarlo.** Si se cancela una cita, suma el tiempo libre de al lado y propone qué citas futuras se pueden adelantar. Es lo que la distingue de otras agendas: la comparación está en [docs/diseno.md](docs/diseno.md).
 - **Reservar, reprogramar y cancelar citas.** No permite citas solapadas para un mismo médico, fuera de su horario ni en el pasado.
 - **Resiste solicitudes simultáneas.** Si dos personas reservan el mismo espacio a la vez, solo una lo consigue.
 - **Inicio de sesión con JWT y tres roles**, aplicados en el servidor:
@@ -110,7 +113,7 @@ node scripts/pruebas.mjs todo
 | Nivel | Herramienta | Qué responde |
 |---|---|---|
 | `unitarias` | xUnit | ¿Cada regla funciona, incluidos sus límites? |
-| `frontend` | Vitest | ¿Las fechas se muestran en hora de Guayaquil? |
+| `frontend` | Vitest | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? |
 | `integracion` | xUnit y Testcontainers | ¿La API, los permisos y SQL Server funcionan juntos, también con solicitudes simultáneas? |
 | `api` | Postman y Newman | ¿Un cliente externo puede usar la API? |
 | `interfaz` | Playwright y axe | ¿Cada rol puede hacer su trabajo en el navegador? |
@@ -121,9 +124,13 @@ Además, `node scripts/verificar-api.mjs` comprueba permisos y concurrencia cont
 
 ## Capturas
 
-| Reservar una cita | Historial clínico (médico) |
+| Llenar un hueco | Reservar una cita |
 |---|---|
-| ![Formulario de reserva con las horas libres](docs/capturas/reservar.jpg) | ![Historial clínico y formulario para agregar una entrada](docs/capturas/historial.jpg) |
+| ![Panel de un hueco, con una cita que se puede adelantar](docs/capturas/hueco.jpg) | ![Formulario de reserva con las horas libres](docs/capturas/reservar.jpg) |
+
+| Ingreso | Historial clínico (médico) |
+|---|---|
+| ![Pantalla de ingreso con el logo](docs/capturas/ingreso.jpg) | ![Historial clínico y formulario para agregar una entrada](docs/capturas/historial.jpg) |
 
 | Swagger | En el teléfono |
 |---|---|

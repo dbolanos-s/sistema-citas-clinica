@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
 import { Carga } from '../../core/carga';
+import { edad } from '../../core/fechas';
 import { Paciente, Pagina } from '../../core/modelos';
 import { SesionService } from '../../core/sesion.service';
 import { FormularioPaciente } from './formulario-paciente';
@@ -48,7 +49,7 @@ import { FormularioPaciente } from './formulario-paciente';
           <tbody>
             @for (p of pagina.elementos; track p.id) {
               <tr>
-                <th scope="row">{{ p.apellidos }}, {{ p.nombres }}</th>
+                <th scope="row">{{ p.apellidos }}, {{ p.nombres }} <small>{{ edad(p.fechaNacimiento) }} años</small></th>
                 <td data-titulo="Cédula">{{ p.cedula }}</td>
                 <td data-titulo="Teléfono">{{ p.telefono }}</td>
                 <td data-titulo="Correo">{{ p.correo ?? 'Sin correo' }}</td>
@@ -84,6 +85,7 @@ export class Pacientes {
   private readonly api = inject(ApiService);
   protected readonly sesion = inject(SesionService);
 
+  protected readonly edad = edad;
   protected readonly lista = new Carga<Pagina<Paciente>>();
   protected readonly texto = signal('');
   protected readonly numero = signal(1);

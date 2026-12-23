@@ -2,17 +2,21 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { Simbolo } from '../../compartido/marca';
 import { ApiService } from '../../core/api.service';
 import { mensajeDeError } from '../../core/errores';
 import { SesionService } from '../../core/sesion.service';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Simbolo],
   template: `
     <section class="ingreso">
-      <h1>Agenda clínica</h1>
-      <p>Citas, pacientes e historial en un solo lugar. Todos los datos son ficticios.</p>
+      <div class="presentacion">
+        <app-simbolo [animado]="true" />
+        <h1>Cabida</h1>
+        <p>La agenda que encuentra dónde cabe cada paciente.</p>
+      </div>
       <form [formGroup]="formulario" (ngSubmit)="ingresar()" novalidate>
         <label>
           Correo
@@ -31,6 +35,7 @@ import { SesionService } from '../../core/sesion.service';
         <button type="submit" class="boton" [disabled]="enviando()">
           {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
         </button>
+        <p class="ayuda">Demo con datos ficticios. No ingreses datos reales: otras personas pueden verlos y se borran sin aviso.</p>
       </form>
     </section>
   `,
