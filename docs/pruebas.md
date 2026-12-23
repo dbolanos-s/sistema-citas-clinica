@@ -4,7 +4,7 @@ Qué se prueba, cómo ejecutarlo y qué resultados dio. El porqué de cada decis
 
 ## Ejecutarlas
 
-**Requisitos:** los del [README](../README.md#cómo-ejecutarlo). Los comandos son iguales en PowerShell, en Linux y en GitHub Actions, desde la carpeta del proyecto.
+**Requisitos:** los del [README](../README.md#cómo-ejecutarlo-para-desarrollar). Los comandos son iguales en PowerShell, en Linux y en GitHub Actions, desde la carpeta del proyecto.
 
 ```powershell
 node scripts/pruebas.mjs todo
@@ -17,6 +17,7 @@ node scripts/pruebas.mjs todo
 | `node scripts/pruebas.mjs integracion` | API completa con SQL Server (xUnit, Testcontainers) | Sí |
 | `node scripts/pruebas.mjs api` | Colección de Postman (Newman) | Sí |
 | `node scripts/pruebas.mjs interfaz` | Navegador y accesibilidad (Playwright, axe) | Sí |
+| `node scripts/pruebas.mjs contenedores` | Las dos anteriores contra `docker-compose.completo.yml`, más la seguridad de las imágenes | Sí |
 | `node scripts/pruebas.mjs cobertura` | Informe a partir de `unitarias` e `integracion` | No |
 
 - **La primera vez** descarga dependencias, Chromium y la imagen de SQL Server, si faltan.
@@ -24,7 +25,7 @@ node scripts/pruebas.mjs todo
 - **Opciones.** Lo que escribas después del nivel pasa a la herramienta: `unitarias --filter Historial`, `interfaz --ui`, `interfaz citas.spec.ts`.
 - **Reportes.** Quedan en `resultados/`, que Git ignora: `cobertura/index.html`, `interfaz/informe/index.html`, `api/newman.html` y `*/resultados.html`.
 
-**Tu base de desarrollo no se toca.** Cada nivel crea su propio SQL Server con una contraseña aleatoria y un puerto libre, y lo borra al terminar. La API de pruebas usa el puerto 5180 y la interfaz el 4300, así que puedes tener la aplicación abierta a la vez.
+**Tu base de desarrollo no se toca.** Cada nivel crea su propio SQL Server con una contraseña aleatoria y un puerto libre, y lo borra al terminar. La API de pruebas usa el puerto 5180, la interfaz el 4300 y los contenedores el 8180, así que puedes tener la aplicación abierta a la vez.
 
 ### Usar la colección en Postman
 
@@ -37,9 +38,10 @@ Cada caso se prueba en el nivel más barato que pueda detectar el fallo.
 | Nivel | Pruebas | Responde | No puede responder |
 |---|--:|---|---|
 | Unitarias | 93 | ¿Cada regla funciona, incluidos sus límites? | Si SQL Server hace lo que el doble imita |
-| Integración | 61 | ¿Migraciones, restricciones, permisos y bloqueo funcionan de verdad? | Si la interfaz usa bien la API |
+| Integración | 69 | ¿Migraciones, restricciones, permisos, bloqueo y despliegue funcionan de verdad? | Si la interfaz usa bien la API |
 | API | 32 solicitudes, 105 comprobaciones | ¿Un cliente externo puede completar un caso real? | Los casos límite |
-| Interfaz | 42 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
+| Interfaz | 43 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
+| Contenedores | API e Interfaz, más 11 comprobaciones | ¿Las imágenes que se publicarían funcionan igual? | Si la nube está bien configurada |
 | Angular | 24 | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? | Lo demás de la interfaz |
 
 Algunas decisiones:
@@ -61,7 +63,9 @@ Medidos el 22-12-2026 en un portátil con Windows 11, 12 hilos y Docker Desktop.
 | API | 105 de 105 comprobaciones | 46 a 48 s |
 | Interfaz | 42 de 42 | 124 s |
 
-Las filas de Angular e Interfaz son de la versión rediseñada, medida una vez con la aplicación de desarrollo también abierta. Con ella, la suite completa pasó entera.
+**Con el despliegue en contenedores** (22-12-2026, por la noche, con otros contenedores en marcha en el equipo) la suite completa pasó entera una vez, en unos 10 minutos: unitarias 93 de 93 (27 s), Angular 24 de 24 (65 s, con la instalación de dependencias), integración 69 de 69 (132 s), API 105 de 105 (64 s), interfaz 43 de 43 (165 s) y contenedores (154 s). La cobertura de servicios no cambió. La de toda la API es de 98,0 % de líneas y 91,9 % de ramas con integración, y 45,3 % solo con unitarias, porque el código nuevo de despliegue se prueba con integración.
+
+La tabla es de las versiones anteriores. Las filas de Angular e Interfaz son de la versión rediseñada, medida una vez con la aplicación de desarrollo también abierta. Con ella, la suite completa pasó entera.
 
 Antes del rediseño, con 6 pruebas de Angular y 36 de interfaz, la suite completa pasó cuatro veces seguidas: una desde un clon limpio (6 minutos) y tres en el repositorio (unos 4 minutos y medio). El tiempo incluye compilar y crear cada SQL Server. Las pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144).
 
@@ -108,11 +112,13 @@ Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las prue
 |---|---|---|
 | Desde las 19:00 se aceptaba una fecha de nacimiento de mañana, porque "hoy" se calculaba en UTC | Unitaria | Usa el día de la clínica |
 | Con un horario desde las 8:10 se ofrecían horas que no se podían reservar | Unitaria | Los horarios exigen múltiplos de 15 minutos |
+| La cédula de un paciente repetido quedaba en los logs, dentro del error de SQL Server | Integración | Ese registro de EF Core está desactivado |
+| Con la política de seguridad de Nginx, la página cargaba sin estilos y las demás pruebas de interfaz pasaban | A mano; ahora, `carga.spec.ts` | Angular ya no incrusta ese script |
 | Una fecha del año 9999 o un bloque de horario vacío provocaban un error 500 | Integración | Responden 422 |
 
 ## GitHub Actions
 
-[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request y en `main`. Cuatro trabajos corren en paralelo, guardan sus reportes 14 días y un quinto, **Control de calidad**, falla si alguno no terminó bien.
+[`pruebas.yml`](../.github/workflows/pruebas.yml) ejecuta los mismos comandos en cada pull request y en `main`. Cinco trabajos corren en paralelo, guardan sus reportes 14 días y un sexto, **Control de calidad**, falla si alguno no terminó bien.
 
 El despliegue puede apoyarse en él de dos formas:
 
