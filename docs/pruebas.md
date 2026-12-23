@@ -13,7 +13,7 @@ node scripts/pruebas.mjs todo
 | Comando | Qué ejecuta | Docker |
 |---|---|:-:|
 | `node scripts/pruebas.mjs unitarias` | Reglas y servicios (xUnit) | No |
-| `node scripts/pruebas.mjs frontend` | Fechas en Angular (Vitest) | No |
+| `node scripts/pruebas.mjs frontend` | Huecos y fechas en Angular (Vitest) | No |
 | `node scripts/pruebas.mjs integracion` | API completa con SQL Server (xUnit, Testcontainers) | Sí |
 | `node scripts/pruebas.mjs api` | Colección de Postman (Newman) | Sí |
 | `node scripts/pruebas.mjs interfaz` | Navegador y accesibilidad (Playwright, axe) | Sí |
@@ -39,8 +39,8 @@ Cada caso se prueba en el nivel más barato que pueda detectar el fallo.
 | Unitarias | 93 | ¿Cada regla funciona, incluidos sus límites? | Si SQL Server hace lo que el doble imita |
 | Integración | 61 | ¿Migraciones, restricciones, permisos y bloqueo funcionan de verdad? | Si la interfaz usa bien la API |
 | API | 32 solicitudes, 105 comprobaciones | ¿Un cliente externo puede completar un caso real? | Los casos límite |
-| Interfaz | 36 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
-| Angular | 6 | ¿Las fechas se muestran en hora de Guayaquil? | Lo demás de la interfaz |
+| Interfaz | 42 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
+| Angular | 24 | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? | Lo demás de la interfaz |
 
 Algunas decisiones:
 
@@ -56,12 +56,14 @@ Medidos el 22-12-2026 en un portátil con Windows 11, 12 hilos y Docker Desktop.
 | Nivel | Resultado | Tiempo, de principio a fin |
 |---|---|--:|
 | Unitarias | 93 de 93 | 17 a 21 s |
-| Angular | 6 de 6 | 11 a 12 s |
+| Angular | 24 de 24 | 26 s |
 | Integración | 61 de 61 | 103 a 108 s |
 | API | 105 de 105 comprobaciones | 46 a 48 s |
-| Interfaz | 36 de 36 | 74 a 76 s |
+| Interfaz | 42 de 42 | 124 s |
 
-La suite completa pasó cuatro veces seguidas: una desde un clon limpio (6 minutos) y tres en el repositorio (unos 4 minutos y medio). El tiempo incluye compilar y crear cada SQL Server. Las pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144).
+Las filas de Angular e Interfaz son de la versión rediseñada, medida una vez con la aplicación de desarrollo también abierta. Con ella, la suite completa pasó entera.
+
+Antes del rediseño, con 6 pruebas de Angular y 36 de interfaz, la suite completa pasó cuatro veces seguidas: una desde un clon limpio (6 minutos) y tres en el repositorio (unos 4 minutos y medio). El tiempo incluye compilar y crear cada SQL Server. Las pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144).
 
 ### Cobertura
 
@@ -97,6 +99,8 @@ Un punto significa que ese nivel no se ejecutó con ese fallo. Los dos "No" y el
 - **El bloqueo es invisible para las unitarias**, porque la base en memoria lo imita. Solo una base real lo comprueba.
 - **La interfaz no notó la falta de la comprobación de solape** porque actuó la segunda barrera: el índice único rechazó la cita con el mismo mensaje.
 - **El caso `<=` no lo detectaba nadie.** La regla está escrita en C# y en SQL, y solo se probaba la primera. Se agregó `DosCitasPuedenSerConsecutivas`.
+
+Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las pruebas de Angular detectaron 7. De los otros dos, uno no cambiaba ningún resultado y el otro sí era un caso sin probar: llamaba "liberado" a un hueco que solo tocaba la cita cancelada. Se agregó esa prueba y ahora lo detecta.
 
 ## Errores reales que encontró la suite
 

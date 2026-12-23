@@ -316,3 +316,28 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 4. *¿Por qué CI usa los mismos comandos que tu equipo?* Para poder reproducir un fallo sin adivinar. El YAML solo prepara la máquina y llama al script.
 
 **Tu turno.** Cuando la rama esté en GitHub, rompe una prueba a propósito en otra rama, abre un pull request y mira cómo queda. Descarga el reporte, encuentra el fallo solo con él y cierra el pull request sin fusionarlo.
+
+---
+
+# Rediseño
+
+## Hito 14. Cabida: comparar, diferenciar y rediseñar
+
+**Qué se hizo.** Se compararon cuatro sistemas reales, se eligió algo que ninguno mostraba (el tiempo libre como protagonista) y se rehízo toda la interfaz alrededor de esa idea, con nombre y logo. El backend no cambió.
+
+**Por qué el backend no cambió.** Un hueco es el horario menos las citas, y la API ya entregaba ambas cosas. Adelantar una cita es reprogramarla, que también existía. Si la API está bien separada de la interfaz, una función nueva puede salir de combinar lo que hay.
+
+**El cálculo vive en una función pura.** `calcularHuecos` recibe horario, citas y la hora actual, y devuelve una lista. No usa Angular, ni HTTP, ni el reloj. Es la misma idea que `ReglasCita` en C#: por eso se prueba en milisegundos, como una función de Python con pytest.
+
+**Nada de estado repetido.** Los huecos no se guardan: son un `computed`, como `useMemo` en React. Al cancelar una cita solo se recargan las citas, y los huecos, la semana y la lista se actualizan solos.
+
+**Lee, en orden:** `docs/diseno.md`, `frontend/src/app/core/huecos.ts`, `huecos.spec.ts` y `paginas/agenda/panel-hueco.ts`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué hace distinto a tu proyecto?* La mayoría de agendas dibuja las citas. Esta resalta el tiempo que se está perdiendo, suma una cancelación con el tiempo libre de al lado y propone a quién adelantar.
+2. *Si la interfaz calcula los huecos, ¿no puede equivocarse?* Puede quedar desactualizada si otra persona reserva a la vez. Por eso el servidor vuelve a comprobar todo al guardar. La interfaz sugiere; la API decide.
+3. *¿Por qué no mueve las citas sola?* Porque el paciente tiene que aceptar. Automatizar sin permiso crearía más problemas que un hueco vacío.
+4. *¿Cómo sabes que funciona mejor?* Todavía no lo sé. Habría que medir qué porcentaje de cancelaciones se llena antes y después, con recepcionistas reales.
+
+**Tu turno.** Hoy el orden es por aprovechamiento y después por días ganados. Cambia `citasQueCaben` para que los días ganados vayan primero. Predice qué prueba fallará, ejecútalo con `node scripts/pruebas.mjs frontend` y deshaz el cambio.
