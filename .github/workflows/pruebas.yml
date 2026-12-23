@@ -1,13 +1,11 @@
-# Ejecuta toda la suite en cada pull request y en cada cambio de main.
+# Ejecuta toda la suite en cada pull request. En main la llama desplegar.yml, antes de publicar nada.
 # Usa los mismos comandos que en tu equipo: node scripts/pruebas.mjs <nivel>
 name: Pruebas
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch: # Permite lanzarlo a mano desde la pestaña Actions.
-  workflow_call: # Permite que el futuro flujo de despliegue lo ejecute antes de desplegar.
+  workflow_call: # Lo usa desplegar.yml.
 
 permissions:
   contents: read # Lo mínimo: este flujo solo lee el código. No usa secretos.
@@ -93,6 +91,17 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: pruebas/package-lock.json }
       - run: node scripts/pruebas.mjs contenedores
+        env:
+          IMAGEN_API: ghcr.io/${{ github.repository }}/api:${{ github.sha }}
+          IMAGEN_WEB: ghcr.io/${{ github.repository }}/web:${{ github.sha }}
+          VERSION: ${{ github.sha }}
+      # Se publican estas mismas imágenes, no otras construidas después: lo probado es lo que se despliega.
+      - name: Guardar las imágenes probadas
+        if: ${{ github.event_name != 'pull_request' }}
+        run: docker save "ghcr.io/${{ github.repository }}/api:${{ github.sha }}" "ghcr.io/${{ github.repository }}/web:${{ github.sha }}" | gzip > imagenes.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: ${{ github.event_name != 'pull_request' }}
+        with: { name: imagenes, path: imagenes.tar.gz, retention-days: 1, compression-level: 0 }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: contenedores, path: resultados/, retention-days: 14 }

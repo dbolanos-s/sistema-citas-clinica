@@ -409,3 +409,29 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 4. *¿Qué pasa si la migración falla?* El comando termina con código 1 y la versión nueva no arranca.
 
 **Tu turno.** En una rama de prueba, agrega a `Paciente` un campo `Direccion` que admita vacío, crea la migración y levanta los contenedores. Luego revierte la base con `migrar 20261222164228_Inicial` y comprueba `/salud/lista` con esa imagen. ¿Por qué dice "mal" y por qué eso es correcto?
+
+---
+
+## Hito 18. Infraestructura como código y despliegue continuo
+
+> Escrito el 22-12-2026. **Todavía no se ha ejecutado en Azure**: no lo cuentes como hecho hasta verlo funcionar.
+
+**Qué se hizo.** Los recursos de Azure están descritos en archivos Bicep. Un flujo de GitHub prueba, publica, despliega y comprueba. Otro vuelve a la versión anterior.
+
+**Por qué en archivos y no con clics.** Un archivo se revisa, se repite y se borra completo. Nadie recuerda qué casillas marcó hace tres meses.
+
+**Desplegar sin que nadie lo note.** La versión nueva se crea sin visitas, con su propia dirección. Se comprueba ahí. Solo entonces se mueven las visitas. La anterior queda lista, y volver es mover las visitas otra vez.
+
+**Nadie guarda contraseñas de Azure.** GitHub firma un pase que dura minutos y dice "vengo de este repositorio y este ambiente". Azure lo comprueba. La API entra a la base de la misma forma, con su identidad.
+
+**Lee, en orden:** `infra/principal.bicep`, `infra/base.bicep`, `infra/app.bicep`, `.github/workflows/desplegar.yml` y `volver.yml`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué ventaja tiene OIDC sobre guardar una clave en GitHub?* Una clave robada sirve durante meses. El pase caduca en minutos y solo vale para este repositorio y ambiente.
+2. *¿Por qué publicas la imagen que probaste y no construyes otra?* Entre las dos construcciones puede cambiar una dependencia. Desplegaría algo que nadie probó.
+3. *¿Por qué el flujo de vuelta atrás no repite las pruebas?* Esa versión ya las pasó, y durante una falla importa el tiempo.
+4. *¿Cómo evitas una factura sorpresa?* Una sola copia como máximo, apagado sin visitas, una base que se pausa al llegar al límite y una cuenta con límite de gasto. La alerta avisa, pero no detiene nada.
+5. *¿Por qué no comprobar la base en la salud que consulta la plataforma?* La mantendría despierta y agotaría el límite gratuito.
+
+**Tu turno.** En `infra/base.bicep`, busca los permisos de la identidad de GitHub. Explica por escrito qué podría hacer alguien que lograra ejecutar código en ese flujo y qué no. Después piensa por qué conviene limitar el ambiente `demo` a la rama `main`.
