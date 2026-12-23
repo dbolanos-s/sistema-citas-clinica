@@ -1,8 +1,8 @@
-# La aplicación completa en contenedores, parecida a como queda en la nube:
+# La aplicación completa en contenedores. Es la demostración del proyecto:
 #
 #   docker compose -f docker-compose.completo.yml up --build --wait
 #
-# Después abre http://localhost:8080. No choca con docker-compose.yml, que sigue siendo el de desarrollo:
+# Después abre http://localhost:8080. Para apagarla sin perder los datos, cambia "up --build --wait" por "down". No choca con docker-compose.yml, que sigue siendo el de desarrollo:
 # usa otro nombre de proyecto, otra base y otro puerto, así que pueden estar en marcha a la vez.
 name: citas-completo
 
@@ -23,8 +23,10 @@ services:
     # Sin "ports": solo los otros contenedores llegan a la base.
     volumes:
       - datos-sql:/var/opt/mssql
+    # Al volver a encenderse, SQL Server responde unos segundos antes de terminar de abrir las bases guardadas.
+    # Por eso no basta con "SELECT 1": se espera a que todas acepten conexiones.
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"IF EXISTS (SELECT 1 FROM sys.databases WHERE state <> 0 OR collation_name IS NULL) RAISERROR('Abriendo bases', 16, 1)\" -b -o /dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30

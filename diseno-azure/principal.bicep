@@ -1,3 +1,4 @@
+// DISEÑO SIN VALIDAR NI DESPLEGAR. Nunca se ejecutó en Azure. Ver README.md de esta carpeta.
 // Punto de partida: crea el grupo de recursos y todo lo que cambia poco. Lo ejecuta una persona, una vez,
 // con scripts/preparar-azure.ps1. La aplicación (app.bicep) la despliega GitHub Actions.
 //

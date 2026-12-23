@@ -1,3 +1,4 @@
+// DISEÑO SIN VALIDAR NI DESPLEGAR. Nunca se ejecutó en Azure. Ver README.md de esta carpeta.
 // Base, claves, identidades, logs y presupuesto. Ver principal.bicep.
 param ubicacion string
 param proyecto string

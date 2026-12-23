@@ -47,6 +47,7 @@ Angular (4200) ──/api──► Controladores ──► Servicios ──► R
 | `frontend/src/app` | Interfaz en Angular |
 | `pruebas` | Colección de Postman y pruebas de interfaz con Playwright |
 | `scripts` | Preparación del entorno y ejecución de las pruebas |
+| `diseno-azure` | Diseño para la nube, sin validar ni desplegar |
 
 El modelo de datos y las decisiones de diseño están en [docs/plan.md](docs/plan.md). La guía de estudio, en [docs/aprendizaje.md](docs/aprendizaje.md).
 
@@ -58,7 +59,7 @@ Con el paso 1 de abajo hecho, un comando levanta la web, la API y la base en con
 docker compose -f docker-compose.completo.yml up --build --wait
 ```
 
-Abre <http://localhost:8080>. La arquitectura, la configuración, los logs y cómo volver a una versión anterior están en **[docs/despliegue.md](docs/despliegue.md)**.
+Abre <http://localhost:8080>. Para apagarla sin perder los datos: `docker compose -f docker-compose.completo.yml down`. La arquitectura, los logs y cómo volver a una versión anterior están en **[docs/despliegue.md](docs/despliegue.md)**.
 
 ## Cómo ejecutarlo para desarrollar
 
@@ -127,7 +128,7 @@ node scripts/pruebas.mjs todo
 | `integracion` | xUnit y Testcontainers | ¿La API, los permisos y SQL Server funcionan juntos, también con solicitudes simultáneas? |
 | `api` | Postman y Newman | ¿Un cliente externo puede usar la API? |
 | `interfaz` | Playwright y axe | ¿Cada rol puede hacer su trabajo en el navegador? |
-| `contenedores` | Docker Compose, Newman y Playwright | ¿Las imágenes que se publicarían funcionan igual? |
+| `contenedores` | Docker Compose, Newman y Playwright | ¿La aplicación en contenedores funciona igual? |
 
 Para ejecutar solo uno: `node scripts/pruebas.mjs unitarias`. La estrategia, los resultados medidos y cómo se comprobó que las pruebas detectan fallos están en **[docs/pruebas.md](docs/pruebas.md)**.
 
@@ -149,7 +150,7 @@ Además, `node scripts/verificar-api.mjs` comprueba permisos y concurrencia cont
 
 ## Límites de esta versión
 
-- Funciona en local. Está preparada en contenedores, pero todavía no está publicada en la nube.
+- **Es una demostración local.** Funciona completa en contenedores, pero no está publicada en internet. La carpeta [diseno-azure](diseno-azure/README.md) describe cómo se llevaría a Azure: es un diseño sin validar ni desplegar.
 - En desarrollo, la API se conecta como `sa`. En los contenedores usa un usuario con permisos mínimos.
 - El token se guarda en `sessionStorage`. Una cookie `HttpOnly` protegería mejor frente a XSS.
 - No hay recuperación de contraseña, renovación del token, ni pantalla para administrar usuarios de recepción.
