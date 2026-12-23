@@ -7,7 +7,7 @@ import { requiereRol, requiereSesion } from './core/guardias';
 export const routes: Routes = [
   {
     path: 'ingresar',
-    title: 'Iniciar sesión | Agenda clínica',
+    title: 'Iniciar sesión | Cabida',
     loadComponent: () => import('./paginas/login/login').then((m) => m.Login),
   },
   {
@@ -17,23 +17,23 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'agenda' },
       {
         path: 'agenda',
-        title: 'Agenda | Agenda clínica',
+        title: 'Agenda | Cabida',
         loadComponent: () => import('./paginas/agenda/agenda').then((m) => m.Agenda),
       },
       {
         path: 'pacientes',
-        title: 'Pacientes | Agenda clínica',
+        title: 'Pacientes | Cabida',
         loadComponent: () => import('./paginas/pacientes/pacientes').then((m) => m.Pacientes),
       },
       {
         path: 'pacientes/:id/historial',
-        title: 'Historial clínico | Agenda clínica',
+        title: 'Historial clínico | Cabida',
         canActivate: [requiereRol('Administrador', 'Medico')],
         loadComponent: () => import('./paginas/historial/historial').then((m) => m.Historial),
       },
       {
         path: 'medicos',
-        title: 'Médicos | Agenda clínica',
+        title: 'Médicos | Cabida',
         loadComponent: () => import('./paginas/medicos/medicos').then((m) => m.Medicos),
       },
     ],
