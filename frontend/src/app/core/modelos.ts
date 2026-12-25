@@ -30,6 +30,8 @@ export interface DatosPaciente {
 
 export interface Paciente extends DatosPaciente {
   id: number;
+  /** Cambia en cada modificación. Se devuelve al guardar para no pisar el cambio de otra persona. */
+  version: string;
 }
 
 export interface Pagina<T> {

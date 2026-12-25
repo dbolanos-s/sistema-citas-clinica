@@ -14,8 +14,8 @@ public class PacienteServiceTests
     private PacienteService Como(IUsuarioActual usuario) =>
         new(_base, _base, new AccesoPacientes(_base, usuario), usuario, Clinica, _reloj);
 
-    private static GuardarPacienteDto Datos(DateOnly? nacimiento = null, string? correo = null) =>
-        new("9900000077", " Ana ", " Prueba ", nacimiento ?? new DateOnly(1990, 5, 1), " 0000000 ", correo);
+    private static GuardarPacienteDto Datos(DateOnly? nacimiento = null, string? correo = null, byte[]? version = null) =>
+        new("9900000077", " Ana ", " Prueba ", nacimiento ?? new DateOnly(1990, 5, 1), " 0000000 ", correo, version);
 
     [Fact]
     public async Task Crear_LimpiaEspaciosYConvierteElCorreoVacioEnNulo()
@@ -55,8 +55,20 @@ public class PacienteServiceTests
     public async Task Actualizar_CambiaLosDatosYRechazaUnoInexistente()
     {
         var servicio = Como(UsuarioFalso.Recepcion);
-        Assert.Equal("9900000077", (await servicio.ActualizarAsync(1, Datos(), default)).Cedula);
-        await Assert.ThrowsAsync<NoEncontradoException>(() => servicio.ActualizarAsync(99, Datos(), default));
+        Assert.Equal("9900000077", (await servicio.ActualizarAsync(1, Datos(version: [1]), default)).Cedula);
+        await Assert.ThrowsAsync<NoEncontradoException>(() => servicio.ActualizarAsync(99, Datos(version: [1]), default));
+    }
+
+    [Fact]
+    public async Task Actualizar_ExigeLaVersionQueSeLeyo()
+    {
+        var servicio = Como(UsuarioFalso.Recepcion);
+        await servicio.ActualizarAsync(1, Datos(version: [7]), default);
+        Assert.Equal([7], _base.VersionExigida!);
+
+        // Sin versión no hay forma de saber si se pisa el cambio de otra persona: no se guarda nada.
+        await Assert.ThrowsAsync<ReglaNegocioException>(() => servicio.ActualizarAsync(1, Datos(), default));
+        Assert.Equal(1, _base.Guardados);
     }
 
     [Fact]

@@ -62,6 +62,9 @@ public class Paciente
     public DateOnly FechaNacimiento { get; set; }
     public required string Telefono { get; set; }
     public string? Correo { get; set; }
+
+    /// <summary>SQL Server la cambia en cada modificación. Sirve para detectar que otra persona guardó antes.</summary>
+    public byte[] Version { get; set; } = [];
 }
 
 public enum EstadoCita

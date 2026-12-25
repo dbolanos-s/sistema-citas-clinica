@@ -53,6 +53,31 @@ test.describe('Recepción', () => {
     await expect(page.getByRole('row', { name: cedula })).toContainText('Persona, Nueva');
     await expect(page.getByRole('row')).toHaveCount(2); // Encabezado y resultado.
   });
+
+  test('si otra persona editó al paciente, avisa y no pisa su cambio', async ({ page, preparar }) => {
+    const paciente = await preparar.paciente();
+    await page.goto('/pacientes');
+    await page.getByLabel('Buscar por nombre o cédula').fill(paciente.cedula);
+    const editar = page.getByRole('button', { name: /^Editar a/ });
+    await expect(editar).toHaveCount(1);
+    await editar.click();
+    await preparar.editarPaciente(paciente, { telefono: '1111111' }); // Mientras el formulario está abierto.
+
+    await page.getByLabel('Correo (opcional)').fill('tarde@example.com');
+    await page.getByRole('button', { name: 'Guardar paciente' }).click();
+    await expect(page.getByRole('alert')).toContainText('Otra persona modificó este paciente');
+
+    // Al volver, la lista ya muestra los datos actuales y se puede editar sobre ellos.
+    await page.getByRole('button', { name: 'Volver' }).click();
+    const fila = page.getByRole('row', { name: paciente.cedula });
+    await expect(fila).toContainText('1111111');
+    await editar.click();
+    await page.getByLabel('Correo (opcional)').fill('tarde@example.com');
+    await page.getByRole('button', { name: 'Guardar paciente' }).click();
+    await expect(aviso(page, 'Paciente guardado.')).toBeVisible();
+    await expect(fila).toContainText('tarde@example.com');
+    await expect(fila).toContainText('1111111');
+  });
 });
 
 test.describe('Médico', () => {

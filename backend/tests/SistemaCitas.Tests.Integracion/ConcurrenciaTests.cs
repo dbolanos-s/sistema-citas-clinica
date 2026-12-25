@@ -84,4 +84,36 @@ public class ConcurrenciaTests(ServidorSql servidor) : PruebaDeApi(servidor)
         Assert.Equal([201, 409, 409, 409], await ALaVez(Enumerable.Range(0, 4).Select(_ => recepcion.PostAsJsonAsync("api/pacientes", datos))));
         Assert.Equal(HttpStatusCode.OK, (await recepcion.GetAsync($"api/pacientes?buscar={datos.cedula}")).StatusCode);
     }
+
+    /// <summary>Todas parten de los mismos datos. Sin la versión entrarían las cuatro y se perderían tres cambios sin aviso.</summary>
+    [Fact]
+    public async Task EditarElMismoPacienteALaVez_SoloGuardaUna()
+    {
+        var id = (await CrearPacienteAsync()).Id;
+        using var recepcion = await ComoRecepcionAsync();
+
+        for (var ronda = 0; ronda < 5; ronda++)
+        {
+            var leido = (await recepcion.GetFromJsonAsync<PacienteDto>($"api/pacientes/{id}"))!;
+            Assert.Equal([200, 409, 409, 409], await ALaVez(Enumerable.Range(0, 4).Select(i =>
+                recepcion.PutAsJsonAsync($"api/pacientes/{id}", leido with { Nombres = $"Ronda {ronda} edición {i}" }))));
+        }
+    }
+
+    [Fact]
+    public async Task EditarConDatosViejos_AvisaYNoPisaElCambioDeOtraPersona()
+    {
+        var id = (await CrearPacienteAsync()).Id;
+        using var recepcion = await ComoRecepcionAsync();
+        var leido = (await recepcion.GetFromJsonAsync<PacienteDto>($"api/pacientes/{id}"))!;
+        (await recepcion.PutAsJsonAsync($"api/pacientes/{id}", leido with { Telefono = "1111111" })).EnsureSuccessStatusCode();
+
+        var tarde = await recepcion.PutAsJsonAsync($"api/pacientes/{id}", leido with { Correo = "tarde@example.com" });
+        var sinVersion = await recepcion.PutAsJsonAsync($"api/pacientes/{id}", leido with { Version = null! });
+
+        Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity), (tarde.StatusCode, sinVersion.StatusCode));
+        Assert.Contains("Otra persona", await tarde.Content.ReadAsStringAsync());
+        var guardado = (await recepcion.GetFromJsonAsync<PacienteDto>($"api/pacientes/{id}"))!;
+        Assert.Equal(("1111111", leido.Correo), (guardado.Telefono, guardado.Correo));
+    }
 }

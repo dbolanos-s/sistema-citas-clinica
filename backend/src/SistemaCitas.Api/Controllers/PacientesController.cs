@@ -31,10 +31,14 @@ public class PacientesController(IPacienteService pacientes, IHistorialService h
         return CreatedAtAction(nameof(Obtener), new { id = paciente.Id }, paciente);
     }
 
+    /// <summary>Exige la versión que se leyó. 409 si otra persona modificó al paciente desde entonces.</summary>
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.AdministradorORecepcion)]
-    public Task<PacienteDto> Actualizar(int id, GuardarPacienteDto datos, CancellationToken ct) =>
-        pacientes.ActualizarAsync(id, datos, ct);
+    [ProducesResponseType<PacienteDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PacienteDto>> Actualizar(int id, GuardarPacienteDto datos, CancellationToken ct) =>
+        await pacientes.ActualizarAsync(id, datos, ct);
 
     /// <summary>Historial clínico. Recepción no tiene acceso; un médico, solo al de sus pacientes.</summary>
     [HttpGet("{id:int}/historial")]

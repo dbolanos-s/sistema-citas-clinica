@@ -30,6 +30,12 @@ public class UnidadDeTrabajo(ClinicaDbContext db) : IUnidadDeTrabajo
         {
             await db.SaveChangesAsync(ct);
         }
+        // La fila ya no tiene la versión que se leyó: otra persona la modificó.
+        // Va primero porque DbUpdateConcurrencyException es un tipo de DbUpdateException.
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is Paciente))
+        {
+            throw new ConflictoException("Otra persona modificó este paciente mientras lo editabas. Tus cambios no se guardaron: vuelve a abrirlo para ver los datos actuales.");
+        }
         // 2601 y 2627: SQL Server rechazó un valor duplicado en un índice único.
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sql)
         {
@@ -90,6 +96,8 @@ public interface IPacienteRepository
     Task<PaginaDto<PacienteDto>> BuscarAsync(string? texto, int? medicoId, int pagina, int tamano, CancellationToken ct);
     Task<Paciente?> ObtenerAsync(int id, CancellationToken ct);
     Task<bool> EsPacienteDeAsync(int pacienteId, int medicoId, CancellationToken ct);
+    /// <summary>Al guardar, exige que el paciente siga en esa versión. Si no, <see cref="ConflictoException"/>.</summary>
+    void ExigirVersion(Paciente paciente, byte[] version);
     void Agregar(Paciente paciente);
 }
 
@@ -117,7 +125,7 @@ public class PacienteRepository(ClinicaDbContext db) : IPacienteRepository
         var elementos = await consulta
             .OrderBy(p => p.Apellidos).ThenBy(p => p.Nombres).ThenBy(p => p.Id)
             .Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(p => new PacienteDto(p.Id, p.Cedula, p.Nombres, p.Apellidos, p.FechaNacimiento, p.Telefono, p.Correo))
+            .Select(p => new PacienteDto(p.Id, p.Cedula, p.Nombres, p.Apellidos, p.FechaNacimiento, p.Telefono, p.Correo, p.Version))
             .ToListAsync(ct);
 
         return new PaginaDto<PacienteDto>(elementos, total, pagina, tamano);
@@ -129,6 +137,11 @@ public class PacienteRepository(ClinicaDbContext db) : IPacienteRepository
     public Task<bool> EsPacienteDeAsync(int pacienteId, int medicoId, CancellationToken ct) =>
         db.Citas.AnyAsync(c =>
             c.PacienteId == pacienteId && c.MedicoId == medicoId && c.Estado != EstadoCita.Cancelada, ct);
+
+    // EF agrega "AND Version = @version" al UPDATE. La base compara y escribe en un solo paso: no queda
+    // un instante entre las dos cosas en que alguien pueda adelantarse.
+    public void ExigirVersion(Paciente paciente, byte[] version) =>
+        db.Entry(paciente).Property(p => p.Version).OriginalValue = version;
 
     public void Agregar(Paciente paciente) => db.Pacientes.Add(paciente);
 }

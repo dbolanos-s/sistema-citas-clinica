@@ -77,7 +77,7 @@ import { FormularioPaciente } from './formulario-paciente';
 
     @if (editando(); as valor) {
       <app-formulario-paciente [paciente]="valor === 'nuevo' ? undefined : valor"
-        (cerrado)="editando.set(null)" (guardado)="editando.set(null); cargar()" />
+        (cerrado)="terminarEdicion()" (guardado)="terminarEdicion()" />
     }
   `,
 })
@@ -106,6 +106,12 @@ export class Pacientes {
 
   protected cargar(): void {
     this.lista.ejecutar(() => this.api.pacientes(this.texto(), this.numero()));
+  }
+
+  /** Recarga también al cerrar sin guardar: si otra persona cambió al paciente, la lista ya no está al día. */
+  protected terminarEdicion(): void {
+    this.editando.set(null);
+    this.cargar();
   }
 
   protected alEscribir(texto: string): void {

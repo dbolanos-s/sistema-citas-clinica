@@ -78,7 +78,7 @@ export class FormularioPaciente implements OnInit {
       const valores = this.formulario.getRawValue();
       const datos = { ...valores, correo: valores.correo || null };
       const actual = this.paciente();
-      await (actual ? this.api.actualizarPaciente(actual.id, datos) : this.api.crearPaciente(datos));
+      await (actual ? this.api.actualizarPaciente(actual.id, { ...datos, version: actual.version }) : this.api.crearPaciente(datos));
       this.avisos.mostrar('Paciente guardado.');
       this.guardado.emit();
     } catch (e) {

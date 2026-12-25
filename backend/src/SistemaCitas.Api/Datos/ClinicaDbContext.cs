@@ -63,6 +63,7 @@ public class ClinicaDbContext(DbContextOptions<ClinicaDbContext> opciones) : DbC
             e.Property(p => p.Apellidos).HasMaxLength(100);
             e.Property(p => p.Telefono).HasMaxLength(20);
             e.Property(p => p.Correo).HasMaxLength(200);
+            e.Property(p => p.Version).IsRowVersion();
             e.HasIndex(p => p.Cedula).IsUnique();
             e.HasIndex(p => new { p.Apellidos, p.Nombres });
         });

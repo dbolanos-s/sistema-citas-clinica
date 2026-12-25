@@ -39,7 +39,13 @@ public class PacienteService(
 
     public async Task<PacienteDto> ActualizarAsync(int id, GuardarPacienteDto datos, CancellationToken ct)
     {
+        if (datos.Version is null)
+        {
+            throw new ReglaNegocioException("Falta la versión del paciente. Vuelve a cargarlo antes de guardar.");
+        }
+
         var paciente = await acceso.ObtenerPermitidoAsync(id, ct);
+        pacientes.ExigirVersion(paciente, datos.Version);
         Copiar(datos, paciente);
         await unidad.GuardarAsync(ct);
         return ADto(paciente);
@@ -63,7 +69,7 @@ public class PacienteService(
     }
 
     private static PacienteDto ADto(Paciente p) =>
-        new(p.Id, p.Cedula, p.Nombres, p.Apellidos, p.FechaNacimiento, p.Telefono, p.Correo);
+        new(p.Id, p.Cedula, p.Nombres, p.Apellidos, p.FechaNacimiento, p.Telefono, p.Correo, p.Version);
 }
 
 /// <summary>

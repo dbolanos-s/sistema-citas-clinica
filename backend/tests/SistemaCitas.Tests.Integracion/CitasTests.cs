@@ -100,8 +100,8 @@ public class CitasTests(ServidorSql servidor) : PruebaDeApi(servidor)
 
 public class PacientesYMedicosTests(ServidorSql servidor) : PruebaDeApi(servidor)
 {
-    private static object Paciente(string cedula, string nombres = "Ana") =>
-        new { cedula, nombres, apellidos = "Prueba", fechaNacimiento = "1990-05-01", telefono = "0999999999" };
+    private static object Paciente(string cedula, string nombres = "Ana", byte[]? version = null) =>
+        new { cedula, nombres, apellidos = "Prueba", fechaNacimiento = "1990-05-01", telefono = "0999999999", version };
 
     [Fact]
     public async Task Paciente_SeCreaSeEditaYSeBusca()
@@ -109,8 +109,14 @@ public class PacientesYMedicosTests(ServidorSql servidor) : PruebaDeApi(servidor
         using var recepcion = await ComoRecepcionAsync();
         var cedula = $"97{Siguiente():00000000}";
         var creado = await LeerAsync<PacienteDto>(await recepcion.PostAsJsonAsync("api/pacientes", Paciente(cedula)));
-        var editado = await recepcion.PutAsJsonAsync($"api/pacientes/{creado.Id}", Paciente(cedula, "Beatriz"));
+        var editado = await recepcion.PutAsJsonAsync($"api/pacientes/{creado.Id}", Paciente(cedula, "Beatriz", creado.Version));
         Assert.Equal(HttpStatusCode.OK, editado.StatusCode);
+
+        // La respuesta trae la versión nueva: se puede seguir editando sin volver a leer.
+        var version = (await LeerAsync<PacienteDto>(editado)).Version;
+        Assert.NotEqual(creado.Version, version);
+        var otraVez = await recepcion.PutAsJsonAsync($"api/pacientes/{creado.Id}", Paciente(cedula, "Beatriz", version));
+        Assert.Equal(HttpStatusCode.OK, otraVez.StatusCode);
 
         foreach (var texto in new[] { cedula, cedula[..9], $"{creado.Apellidos}" })
         {

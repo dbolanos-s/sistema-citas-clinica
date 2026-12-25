@@ -46,6 +46,11 @@ export class Preparar {
     });
   }
 
+  /** Como si otra persona lo editara desde su equipo. */
+  editarPaciente(paciente: Paciente, cambios: object): Promise<Paciente> {
+    return this.pedir<Paciente>(`/api/pacientes/${paciente.id}`, 'recepcion', { ...paciente, ...cambios }, 'put');
+  }
+
   async cita(paciente: Paciente, fecha: string, hora: string, motivo = 'Control'): Promise<{ id: number }> {
     const { usuario } = await this.sesion('medico1');
     return this.pedir('/api/citas', 'recepcion', {
@@ -53,9 +58,9 @@ export class Preparar {
     });
   }
 
-  private async pedir<T>(ruta: string, como: Usuario | null, data: object): Promise<T> {
+  private async pedir<T>(ruta: string, como: Usuario | null, data: object, metodo: 'post' | 'put' = 'post'): Promise<T> {
     const headers: Record<string, string> = como ? { Authorization: `Bearer ${(await this.sesion(como)).token}` } : {};
-    const respuesta = await this.http.post(API + ruta, { data, headers });
+    const respuesta = await this.http[metodo](API + ruta, { data, headers });
     if (!respuesta.ok()) throw new Error(`${ruta} respondió ${respuesta.status()}: ${await respuesta.text()}`);
     return (await respuesta.json()) as T;
   }

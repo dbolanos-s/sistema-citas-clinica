@@ -49,6 +49,10 @@
       "value": ""
     },
     {
+      "key": "versionPaciente",
+      "value": ""
+    },
+    {
       "key": "citaId",
       "value": ""
     },
@@ -434,7 +438,8 @@
                 "exec": [
                   "pm.test('responde 201', () => pm.response.to.have.status(201));",
                   "pm.test('indica dónde quedó', () => pm.expect(pm.response.headers.get('Location')).to.match(/\\/api\\/pacientes\\/\\d+$/i));",
-                  "pm.collectionVariables.set('pacienteId', pm.response.json().id);"
+                  "pm.collectionVariables.set('pacienteId', pm.response.json().id);",
+                  "pm.collectionVariables.set('versionPaciente', pm.response.json().version);"
                 ]
               }
             }
@@ -576,6 +581,105 @@
                 "exec": [
                   "pm.test('responde 200', () => pm.response.to.have.status(200));",
                   "pm.test('encuentra solo a ese paciente', () => pm.expect(pm.response.json().elementos.map((x) => x.cedula)).to.eql([pm.collectionVariables.get('cedula')]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar paciente",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recepcion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cedula\": \"{{cedula}}\",\n  \"nombres\": \"Postman\",\n  \"apellidos\": \"Ficticio\",\n  \"fechaNacimiento\": \"1990-05-01\",\n  \"telefono\": \"0000000001\",\n  \"version\": \"{{versionPaciente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('entrega una versión nueva', () => pm.expect(pm.response.json().version).to.not.equal(pm.collectionVariables.get('versionPaciente')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar con una versión vieja",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recepcion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cedula\": \"{{cedula}}\",\n  \"nombres\": \"Postman\",\n  \"apellidos\": \"Ficticio\",\n  \"fechaNacimiento\": \"1990-05-01\",\n  \"telefono\": \"0000000002\",\n  \"version\": \"{{versionPaciente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Envía la versión de cuando se creó, que ya no es la actual.",
+                  "pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "pm.test('explica el motivo', () => pm.expect(pm.response.json().detail).to.include('Otra persona'));"
                 ]
               }
             }

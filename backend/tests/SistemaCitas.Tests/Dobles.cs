@@ -146,6 +146,10 @@ public class BaseEnMemoria :
     Task<Paciente?> IPacienteRepository.ObtenerAsync(int id, CancellationToken ct) => Task.FromResult(Pacientes.SingleOrDefault(p => p.Id == id));
     public Task<bool> EsPacienteDeAsync(int pacienteId, int medicoId, CancellationToken ct) =>
         Task.FromResult(Vigentes(medicoId).Any(c => c.PacienteId == pacienteId));
+    /// <summary>La versión que el servicio exigió. Compararla de verdad es trabajo de SQL Server: lo prueba ConcurrenciaTests.</summary>
+    public byte[]? VersionExigida { get; private set; }
+    public void ExigirVersion(Paciente paciente, byte[] version) => VersionExigida = version;
+
     public void Agregar(Paciente paciente)
     {
         paciente.Id = Pacientes.Count + 1;

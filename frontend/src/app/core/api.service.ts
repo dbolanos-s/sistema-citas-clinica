@@ -20,7 +20,7 @@ export class ApiService {
     una(this.http.get<Pagina<Paciente>>('/api/pacientes', { params: { buscar, pagina, tamano } }));
   paciente = (id: number) => una(this.http.get<Paciente>(`/api/pacientes/${id}`));
   crearPaciente = (datos: DatosPaciente) => una(this.http.post<Paciente>('/api/pacientes', datos));
-  actualizarPaciente = (id: number, datos: DatosPaciente) =>
+  actualizarPaciente = (id: number, datos: DatosPaciente & Pick<Paciente, 'version'>) =>
     una(this.http.put<Paciente>(`/api/pacientes/${id}`, datos));
 
   // Historial

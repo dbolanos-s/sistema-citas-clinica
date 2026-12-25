@@ -19,16 +19,19 @@ public record UsuarioDto(int Id, string NombreCompleto, string Correo, string Ro
 public record SesionDto(string Token, DateTimeOffset ExpiraEn, UsuarioDto Usuario, string ZonaHoraria);
 
 // ---------- Pacientes ----------
+/// <param name="Version">Solo al actualizar: la que devolvió la API al leer el paciente.</param>
 public record GuardarPacienteDto(
     [Required, RegularExpression(@"^[0-9]{10}$", ErrorMessage = "La cédula debe tener 10 dígitos.")] string Cedula,
     [Required, StringLength(100)] string Nombres,
     [Required, StringLength(100)] string Apellidos,
     [Required] DateOnly? FechaNacimiento,
     [Required, RegularExpression(@"^[0-9+ ()-]{7,20}$", ErrorMessage = "El teléfono no es válido.")] string Telefono,
-    [EmailAddress, StringLength(200)] string? Correo);
+    [EmailAddress, StringLength(200)] string? Correo,
+    byte[]? Version = null);
 
 public record PacienteDto(
-    int Id, string Cedula, string Nombres, string Apellidos, DateOnly FechaNacimiento, string Telefono, string? Correo);
+    int Id, string Cedula, string Nombres, string Apellidos, DateOnly FechaNacimiento, string Telefono, string? Correo,
+    byte[] Version);
 
 public record PaginaDto<T>(IReadOnlyList<T> Elementos, int Total, int Pagina, int Tamano);
 
