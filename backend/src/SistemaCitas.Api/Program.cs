@@ -24,7 +24,11 @@ var servicios = builder.Services;
 // ---------- Configuración (se valida al arrancar, no en la primera solicitud) ----------
 servicios.AddOptions<OpcionesJwt>().BindConfiguration("Jwt").ValidateDataAnnotations().ValidateOnStart();
 servicios.AddOptions<OpcionesSeguridad>().BindConfiguration("Seguridad").ValidateDataAnnotations().ValidateOnStart();
-servicios.AddOptions<OpcionesClinica>().BindConfiguration("Clinica").ValidateDataAnnotations().ValidateOnStart();
+servicios.AddOptions<OpcionesClinica>().BindConfiguration("Clinica").ValidateDataAnnotations()
+    // El navegador solo entiende nombres IANA (America/Guayaquil), no los de Windows (SA Pacific Standard Time).
+    .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.ZonaHoraria, out var zona) && zona.HasIanaId,
+        "Clinica:ZonaHoraria debe ser una zona IANA, por ejemplo America/Guayaquil.")
+    .ValidateOnStart();
 servicios.AddOptions<OpcionesProxy>().BindConfiguration("Proxy").ValidateDataAnnotations().ValidateOnStart();
 servicios.AddOptions<OpcionesDemo>().BindConfiguration("Demo");
 

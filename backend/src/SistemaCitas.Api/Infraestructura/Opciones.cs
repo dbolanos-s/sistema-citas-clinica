@@ -23,7 +23,8 @@ public class OpcionesSeguridad
 public class OpcionesClinica
 {
     [Required] public string ZonaHoraria { get; set; } = "America/Guayaquil";
-    public TimeZoneInfo Zona => TimeZoneInfo.FindSystemTimeZoneById(ZonaHoraria);
+    /// <summary>Es un método porque la validación lee todas las propiedades, y con una zona inexistente fallaría sin explicar.</summary>
+    public TimeZoneInfo ObtenerZona() => TimeZoneInfo.FindSystemTimeZoneById(ZonaHoraria);
 }
 
 /// <summary>Sección "Proxy". Cuántos servidores intermedios hay delante de la API.</summary>

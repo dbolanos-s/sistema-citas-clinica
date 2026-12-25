@@ -23,6 +23,7 @@ public class AuthService(
     IUnidadDeTrabajo unidad,
     IPasswordHasher<Usuario> hasher,
     IOptions<OpcionesJwt> opciones,
+    IOptions<OpcionesClinica> clinica,
     IUsuarioActual actual,
     TimeProvider reloj) : IAuthService
 {
@@ -88,7 +89,7 @@ public class AuthService(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Clave)), SecurityAlgorithms.HmacSha256)
         });
 
-        return new SesionDto(token, expira, ADto(usuario));
+        return new SesionDto(token, expira, ADto(usuario), clinica.Value.ZonaHoraria);
     }
 
     private static UsuarioDto ADto(Usuario u) => new(u.Id, u.NombreCompleto, u.Correo, u.Rol.Nombre, u.Medico?.Id);

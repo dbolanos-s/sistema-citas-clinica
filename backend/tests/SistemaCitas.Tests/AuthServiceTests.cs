@@ -20,7 +20,8 @@ public class AuthServiceTests
     public AuthServiceTests()
     {
         var jwt = new OpcionesJwt { Clave = new string('k', 32), Emisor = "emisor", Audiencia = "audiencia", DuracionMinutos = 60 };
-        _servicio = new AuthService(_base, _base, _hasher, Options.Create(jwt), new UsuarioFalso(id: 5), new RelojFijo(Lunes(8)));
+        _servicio = new AuthService(_base, _base, _hasher, Options.Create(jwt),
+            Options.Create(new OpcionesClinica { ZonaHoraria = "Europe/Madrid" }), new UsuarioFalso(id: 5), new RelojFijo(Lunes(8)));
 
         _usuario = new Usuario { Id = 5, NombreCompleto = "Ana", Correo = "ana@example.com", Rol = new Rol { Nombre = Roles.Recepcion } };
         _usuario.HashContrasena = _hasher.HashPassword(_usuario, Contrasena);
@@ -44,6 +45,10 @@ public class AuthServiceTests
         Assert.False(token.TryGetClaim("medico_id", out _));
         Assert.DoesNotContain(token.Claims, c => c.Value.Contains("example.com") || c.Value == _usuario.HashContrasena);
     }
+
+    /// <summary>La interfaz muestra las horas en esta zona: no debe tener otra escrita a mano.</summary>
+    [Fact]
+    public async Task Ingresar_InformaLaZonaHorariaConfigurada() => Assert.Equal("Europe/Madrid", (await Ingresar())!.ZonaHoraria);
 
     [Fact]
     public async Task Ingresar_IncluyeElPerfilDelMedico()

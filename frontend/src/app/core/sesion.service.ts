@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { usarZona } from './fechas';
 import { Rol, Sesion } from './modelos';
 
 const CLAVE = 'agenda-clinica.sesion';
@@ -40,6 +41,7 @@ export class SesionService {
   }
 
   iniciar(sesion: Sesion): void {
+    usarZona(sesion.zonaHoraria);
     sessionStorage.setItem(CLAVE, JSON.stringify(sesion));
     this.mensaje.set('');
     this.sesion.set(sesion);
@@ -55,7 +57,11 @@ export class SesionService {
 
 function leerGuardada(): Sesion | null {
   try {
-    return JSON.parse(sessionStorage.getItem(CLAVE) ?? 'null') as Sesion | null;
+    const sesion = JSON.parse(sessionStorage.getItem(CLAVE) ?? 'null') as Sesion | null;
+    // Una sesión guardada por una versión anterior no trae la zona: hay que ingresar otra vez.
+    if (!sesion?.zonaHoraria) return null;
+    usarZona(sesion.zonaHoraria);
+    return sesion;
   } catch {
     return null;
   }

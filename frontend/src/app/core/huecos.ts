@@ -1,4 +1,4 @@
-import { aMinutos, diaDeLaSemana, fechaIso, hora, minutosEntre } from './fechas';
+import { aMinutos, diaDeLaSemana, fechaIso, hora, instante, minutosEntre } from './fechas';
 import { BloqueHorario, Cita } from './modelos';
 
 const INTERVALO = 15; // La API solo acepta citas en múltiplos de 15 minutos.
@@ -107,6 +107,3 @@ const rango = (c: Cita) => {
   const desde = aMinutos(hora(c.inicio));
   return { desde, hasta: desde + minutosEntre(c.inicio, c.fin) };
 };
-const dos = (n: number): string => String(n).padStart(2, '0');
-const instante = (fecha: string, minutos: number): string =>
-  `${fecha}T${dos(Math.floor(minutos / 60))}:${dos(minutos % 60)}:00-05:00`;

@@ -96,7 +96,7 @@ public class MedicoService(
         {
             var medico = await BuscarAsync(id, ct);
             var futuras = await citas.ProgramadasDesdeAsync(id, reloj.GetUtcNow(), ct);
-            var fuera = futuras.Count(c => !ReglasCita.CabeEnHorario(c.Inicio, c.Fin, nuevos, clinica.Value.Zona));
+            var fuera = futuras.Count(c => !ReglasCita.CabeEnHorario(c.Inicio, c.Fin, nuevos, clinica.Value.ObtenerZona()));
             if (fuera > 0)
             {
                 throw new ConflictoException($"El nuevo horario deja {fuera} cita(s) futura(s) fuera de atención.");
@@ -124,7 +124,7 @@ public class MedicoService(
             return [];
         }
 
-        var zona = clinica.Value.Zona;
+        var zona = clinica.Value.ObtenerZona();
         var ahora = reloj.GetUtcNow();
         var inicioDia = AUtc(fecha, TimeOnly.MinValue, zona);
         var ocupadas = (await citas.VigentesEnRangoAsync(id, inicioDia, inicioDia.AddDays(1), ct))

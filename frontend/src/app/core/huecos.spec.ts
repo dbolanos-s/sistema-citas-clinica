@@ -1,5 +1,8 @@
 import { calcularHuecos, citasQueCaben, duracionTexto, iniciosPosibles, porUrgencia } from './huecos';
+import { usarZona } from './fechas';
 import { BloqueHorario, Cita, EstadoCita } from './modelos';
+
+usarZona('America/Guayaquil');
 
 const LUNES = '2027-01-04';
 const ANTES = new Date('2027-01-01T12:00:00Z');
@@ -77,6 +80,13 @@ it('ofrece solo las horas en que la cita cabe completa', () => {
 it('pone primero lo recién liberado, aunque sea más corto', () => {
   const lista = calcularHuecos(1, LUNES, manana, [cita('08:00', '08:30', 'Cancelada'), cita('08:30', '09:00')], ANTES).sort(porUrgencia);
   expect(lista.map((h) => h.minutos)).toEqual([30, 180]);
+});
+
+it('los huecos usan la zona de la clínica, no una fija', () => {
+  usarZona('Europe/Madrid');
+  const [h] = calcularHuecos(1, '2027-07-05', manana, [], ANTES);
+  usarZona('America/Guayaquil');
+  expect(h.inicio).toBe('2027-07-05T08:00:00+02:00');
 });
 
 it('escribe las duraciones', () => expect([15, 60, 75, 0].map(duracionTexto)).toEqual(['15 min', '1 h', '1 h 15 min', '0 min']));

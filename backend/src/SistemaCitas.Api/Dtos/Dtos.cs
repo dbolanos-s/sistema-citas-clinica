@@ -14,7 +14,9 @@ public record LoginDto(
     [Required, StringLength(100)] string Contrasena);
 
 public record UsuarioDto(int Id, string NombreCompleto, string Correo, string Rol, int? MedicoId);
-public record SesionDto(string Token, DateTimeOffset ExpiraEn, UsuarioDto Usuario);
+
+/// <param name="ZonaHoraria">La de la clínica, por ejemplo America/Guayaquil. La interfaz muestra las horas en ella.</param>
+public record SesionDto(string Token, DateTimeOffset ExpiraEn, UsuarioDto Usuario, string ZonaHoraria);
 
 // ---------- Pacientes ----------
 public record GuardarPacienteDto(

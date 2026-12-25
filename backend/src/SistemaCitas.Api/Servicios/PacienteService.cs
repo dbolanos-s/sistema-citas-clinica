@@ -48,7 +48,7 @@ public class PacienteService(
     private void Copiar(GuardarPacienteDto datos, Paciente p)
     {
         // "Hoy" es el día de la clínica: desde las 19:00 en Guayaquil, en UTC ya es mañana.
-        var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.GetUtcNow(), clinica.Value.Zona).DateTime);
+        var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.GetUtcNow(), clinica.Value.ObtenerZona()).DateTime);
         if (datos.FechaNacimiento > hoy || datos.FechaNacimiento < hoy.AddYears(-130))
         {
             throw new ReglaNegocioException("La fecha de nacimiento no es válida.");

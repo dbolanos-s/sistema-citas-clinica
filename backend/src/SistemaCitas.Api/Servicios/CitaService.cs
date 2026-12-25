@@ -135,7 +135,7 @@ public class CitaService(
         }
 
         ReglasCita.ValidarQueNoEsteEnElPasado(inicio, reloj.GetUtcNow());
-        ReglasCita.ValidarDentroDelHorario(inicio, fin, medico.Horarios, clinica.Value.Zona);
+        ReglasCita.ValidarDentroDelHorario(inicio, fin, medico.Horarios, clinica.Value.ObtenerZona());
 
         if (await citas.ExisteSolapeAsync(medicoId, inicio, fin, excluirCitaId, ct))
         {

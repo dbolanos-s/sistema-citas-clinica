@@ -63,7 +63,7 @@ public static class Comandos
                 s.GetRequiredService<ClinicaDbContext>(),
                 s.GetRequiredService<IPasswordHasher<Usuario>>(),
                 contrasena,
-                s.GetRequiredService<IOptions<OpcionesClinica>>().Value.Zona,
+                s.GetRequiredService<IOptions<OpcionesClinica>>().Value.ObtenerZona(),
                 DateTimeOffset.UtcNow);
         }
     }

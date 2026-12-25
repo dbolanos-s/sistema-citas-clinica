@@ -1,11 +1,21 @@
-// La clínica trabaja en hora de Guayaquil. Se usa siempre esa zona, aunque el
-// navegador esté en otra. Ecuador continental no cambia de hora: siempre es UTC-5.
-const ZONA = 'America/Guayaquil';
-const DESFASE = '-05:00';
+// Las horas se muestran siempre en la zona de la clínica, aunque el navegador esté en otra.
+// La zona la decide la API (Clinica:ZonaHoraria) y llega al iniciar sesión.
+let zona: string;
+let formatoHora: Intl.DateTimeFormat;
+let formatoDia: Intl.DateTimeFormat;
+let formatoIso: Intl.DateTimeFormat;
+let formatoDesfase: Intl.DateTimeFormat;
 
-const formatoHora = new Intl.DateTimeFormat('es-EC', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const formatoDia = new Intl.DateTimeFormat('es-EC', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const formatoIso = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Crear un formato es lento: se crean una vez por zona y no en cada llamada. */
+export function usarZona(nueva: string): void {
+  if (nueva === zona) return;
+  formatoHora = new Intl.DateTimeFormat('es-EC', { timeZone: nueva, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  formatoDia = new Intl.DateTimeFormat('es-EC', { timeZone: nueva, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  formatoIso = new Intl.DateTimeFormat('en-CA', { timeZone: nueva, year: 'numeric', month: '2-digit', day: '2-digit' });
+  formatoDesfase = new Intl.DateTimeFormat('en-US', { timeZone: nueva, timeZoneName: 'longOffset' });
+  zona = nueva; // Al final: si la zona no existe, Intl lanza un error y se conserva la anterior.
+}
+usarZona('UTC'); // Solo hasta iniciar sesión: antes no se muestra ninguna hora.
 
 /** "2027-01-04" en hora de la clínica. */
 export const fechaIso = (d: Date | string = new Date()): string => formatoIso.format(new Date(d));
@@ -16,8 +26,23 @@ export const hora = (instante: string | Date): string => formatoHora.format(new 
 /** "lunes, 4 de enero de 2027" */
 export const diaLargo = (instante: string): string => formatoDia.format(new Date(instante));
 
-/** Medianoche de esa fecha en la clínica, como instante con desfase. */
-export const inicioDelDia = (fecha: string): string => `${fecha}T00:00:00${DESFASE}`;
+/** "-05:00" en ese momento. En zonas con horario de verano cambia durante el año. */
+function desfase(momento: number): string {
+  const texto = formatoDesfase.formatToParts(momento).find((p) => p.type === 'timeZoneName')!.value; // "GMT-05:00"
+  return texto.slice(3) || '+00:00'; // UTC llega como "GMT", sin números.
+}
+
+/** Esa fecha y esa hora de la clínica, como instante con desfase: "2027-01-04T09:30:00-05:00". */
+export function instante(fecha: string, minutos: number): string {
+  const local = `${fecha}T${dos(Math.floor(minutos / 60))}:${dos(minutos % 60)}:00`;
+  // El desfase depende del instante, y el instante del desfase. Se parte de una aproximación y se corrige
+  // una vez: solo importa en las horas cercanas a un cambio de horario.
+  const aproximado = desfase(Date.parse(`${local}Z`));
+  return local + desfase(Date.parse(local + aproximado));
+}
+
+/** Medianoche de esa fecha en la clínica. */
+export const inicioDelDia = (fecha: string): string => instante(fecha, 0);
 
 export function sumarDias(fecha: string, dias: number): string {
   const d = new Date(`${fecha}T12:00:00Z`); // Mediodía UTC: evita saltos de día.
@@ -48,6 +73,8 @@ export function aMinutos(horaTexto: string): number {
   const [h, m] = horaTexto.split(':').map(Number);
   return h * 60 + m;
 }
+
+const dos = (n: number): string => String(n).padStart(2, '0');
 
 export const minutosEntre = (inicio: string, fin: string): number =>
   (new Date(fin).getTime() - new Date(inicio).getTime()) / 60_000;

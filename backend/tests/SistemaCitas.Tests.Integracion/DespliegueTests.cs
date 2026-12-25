@@ -8,6 +8,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SistemaCitas.Api.Datos;
 using SistemaCitas.Api.Dominio;
 
@@ -28,6 +29,17 @@ public class DespliegueTests(ServidorSql servidor) : PruebaDeApi(servidor)
         // Sin base, el proceso sigue vivo: reiniciarlo no arreglaría nada.
         await using var sinBase = new ApiDePrueba("Server=127.0.0.1,1;Database=x;User Id=sa;Password=x;Connect Timeout=1;ConnectRetryCount=0;TrustServerCertificate=True");
         Assert.Equal((200, 503), await SaludAsync(sinBase));
+    }
+
+    /// <summary>Un nombre mal escrito debe fallar al arrancar, no cuando alguien abra la agenda.</summary>
+    [Theory]
+    [InlineData("America/Guayakil")]
+    [InlineData("SA Pacific Standard Time")] // Nombre de Windows: el navegador no lo entiende.
+    public async Task NoArrancaConUnaZonaHorariaQueElNavegadorNoEntienda(string zona)
+    {
+        await using var api = new ApiDePrueba(Servidor.ConexionA("Integracion"), "Pruebas", ("Clinica:ZonaHoraria", zona));
+        var error = Assert.Throws<OptionsValidationException>(() => api.CreateClient());
+        Assert.Contains("IANA", error.Message);
     }
 
     [Fact]

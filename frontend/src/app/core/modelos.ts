@@ -15,6 +15,8 @@ export interface Sesion {
   token: string;
   expiraEn: string;
   usuario: Usuario;
+  /** La de la clínica, por ejemplo "America/Guayaquil". */
+  zonaHoraria: string;
 }
 
 export interface DatosPaciente {
