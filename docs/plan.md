@@ -52,11 +52,11 @@ erDiagram
 | Usuarios | Nombre, correo, hash de contraseña, activo | Correo único |
 | Medicos | Usuario, especialidad, registro profesional | Un médico por usuario; registro único |
 | HorariosAtencion | Día, hora de inicio, hora de fin | Fin > inicio |
-| Pacientes | Cédula, nombres, apellidos, nacimiento, contacto | Cédula única |
+| Pacientes | Cédula, nombres, apellidos, nacimiento, contacto, versión | Cédula única; la versión cambia sola en cada modificación |
 | Citas | Médico, paciente, inicio, fin, motivo, estado | Fin > inicio; índice único filtrado por médico e inicio en citas no canceladas |
 | EntradasHistorial | Paciente, médico, cita, diagnóstico, tratamiento, notas | Una entrada por cita; no se edita ni se borra |
 
-Las citas se guardan en UTC. Los horarios son hora local de la clínica (`America/Guayaquil`) y la conversión ocurre en el servidor.
+Las citas se guardan en UTC. Los horarios son hora local de la clínica. La zona se configura en un solo lugar, `Clinica:ZonaHoraria` (`America/Guayaquil`). La API la usa para sus reglas y la entrega al iniciar sesión, y la interfaz muestra las horas en ella.
 
 ## Reglas de citas
 
@@ -67,6 +67,8 @@ Las citas se guardan en UTC. Los horarios son hora local de la clínica (`Americ
 5. Solo se reprograma o cancela una cita `Programada` que aún no empieza.
 
 **Solicitudes simultáneas.** Consultar y luego insertar no basta: dos solicitudes pueden consultar a la vez, ver el hueco libre e insertar ambas. Aquí, reservar y reprogramar abren una transacción y bloquean primero la fila del médico (`UPDLOCK`), como `select_for_update()` en Django. La segunda solicitud espera y, al consultar, ya ve la cita de la primera. SQL Server no tiene restricciones de exclusión como PostgreSQL; el índice único filtrado es una segunda barrera para dos citas con el mismo inicio.
+
+**Dos personas editan el mismo paciente.** Aquí no se bloquea a nadie, porque un formulario puede quedar abierto varios minutos. Cada paciente tiene una versión (`rowversion`) que SQL Server cambia en cada modificación. Al guardar se envía la versión que se leyó. Si ya no es la actual, la API responde 409, no guarda nada y la pantalla lo explica. Sin versión responde 422.
 
 ## Permisos
 

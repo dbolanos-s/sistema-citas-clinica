@@ -408,7 +408,7 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 3. *¿Qué significa mínimo privilegio aquí?* La API lee y escribe filas, pero no puede ejecutar `DROP TABLE`. Una prueba lo intenta y SQL Server lo rechaza.
 4. *¿Qué pasa si la migración falla?* El comando termina con código 1 y la versión nueva no arranca.
 
-**Tu turno.** En una rama de prueba, agrega a `Paciente` un campo `Direccion` que admita vacío, crea la migración y levanta los contenedores. Luego revierte la base con `migrar 20261222164228_Inicial` y comprueba `/salud/lista` con esa imagen. ¿Por qué dice "mal" y por qué eso es correcto?
+**Tu turno.** En una rama de prueba, agrega a `Paciente` un campo `Direccion` que admita vacío, crea la migración y levanta los contenedores. Luego revierte la base con `migrar 20261225230538_VersionDePaciente` y comprueba `/salud/lista` con esa imagen. ¿Por qué dice "mal" y por qué eso es correcto?
 
 ---
 
@@ -435,3 +435,31 @@ Tiene una trampa: necesita `if: always()`. Sin eso, cuando una prueba falla el c
 5. *¿Por qué no comprobar la base en la salud que consulta la plataforma?* La mantendría despierta y agotaría el límite gratuito.
 
 **Tu turno.** En `diseno-azure/base.bicep`, busca los permisos de la identidad de GitHub. Explica por escrito qué podría hacer alguien que lograra ejecutar código en ese flujo y qué no. Después piensa por qué conviene limitar el ambiente `demo` a la rama `main`.
+
+---
+
+## Hito 19. Tres mejoras de buenas prácticas
+
+**Qué se hizo.** Una revisión del código encontró tres puntos débiles y se corrigieron:
+
+1. La zona horaria estaba escrita dos veces: en la configuración de la API y a mano (`-05:00`) en Angular.
+2. Si dos personas editaban el mismo paciente, ganaba la última y la otra perdía su cambio sin aviso.
+3. Angular no tenía linter ni cobertura medida.
+
+**La zona, en un solo lugar.** La API la entrega al iniciar sesión. Angular calcula el desfase con `Intl`, porque un `-05:00` fijo falla en países con horario de verano: allí cambia dos veces al año. Si la zona está mal escrita, la API no arranca y lo dice.
+
+**Concurrencia optimista.** Es optimista porque supone que el choque es raro: nadie espera, y solo se comprueba al guardar. Compara con el Hito 4, donde reservar bloquea la agenda (pesimista) porque allí el choque es probable y dura milisegundos. EF Core agrega la versión al `WHERE` del `UPDATE`. Si cambió, no se modifica ninguna fila y EF lanza `DbUpdateConcurrencyException`, que aquí se convierte en un 409.
+
+**Linter y cobertura.** ESLint revisa sin ejecutar. Marcó sobre todo promesas que nadie esperaba. Aquí no eran errores, porque `Carga` guarda sus fallos, pero ahora se escribe `void` para mostrar que es a propósito.
+
+**Lee:** `Servicios/PacienteService.cs`, `ExigirVersion` y `GuardarAsync` en `Repositorios/Repositorios.cs`, `core/fechas.ts` y `eslint.config.mjs`.
+
+**Preguntas de entrevista**
+
+1. *¿Qué diferencia hay entre bloqueo optimista y pesimista?* El pesimista hace esperar a los demás desde el principio. El optimista deja trabajar a todos y rechaza al que guarda con datos viejos.
+2. *¿Por qué no bloquear al paciente mientras alguien lo edita?* Si esa persona se va a almorzar con el formulario abierto, nadie más podría trabajar.
+3. *¿Por qué no basta con leer la versión, compararla en C# y luego guardar?* Entre la comparación y el guardado cabe otra solicitud. En el `WHERE`, la base compara y escribe en un solo paso.
+4. *¿Hay un equivalente en HTTP?* Sí: `ETag` e `If-Match`, con respuesta 412. Aquí la versión va en el cuerpo porque es más simple para el formulario.
+5. *¿Por qué la cobertura de Angular es baja en total?* Mide solo Vitest. Las páginas se prueban con Playwright, que no cuenta líneas. Por eso la meta se exige solo a `core`, donde está la lógica.
+
+**Tu turno.** Los médicos tienen el mismo problema: si dos administradores editan al mismo médico, gana el último. Aplica allí la misma solución, con su migración y su prueba en `ConcurrenciaTests`.

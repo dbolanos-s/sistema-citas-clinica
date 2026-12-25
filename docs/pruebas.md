@@ -13,7 +13,7 @@ node scripts/pruebas.mjs todo
 | Comando | Qué ejecuta | Docker |
 |---|---|:-:|
 | `node scripts/pruebas.mjs unitarias` | Reglas y servicios (xUnit) | No |
-| `node scripts/pruebas.mjs frontend` | Huecos y fechas en Angular (Vitest) | No |
+| `node scripts/pruebas.mjs frontend` | Angular: linter (ESLint), pruebas de la lógica (Vitest) y cobertura | No |
 | `node scripts/pruebas.mjs integracion` | API completa con SQL Server (xUnit, Testcontainers) | Sí |
 | `node scripts/pruebas.mjs api` | Colección de Postman (Newman) | Sí |
 | `node scripts/pruebas.mjs interfaz` | Navegador y accesibilidad (Playwright, axe) | Sí |
@@ -23,7 +23,7 @@ node scripts/pruebas.mjs todo
 - **La primera vez** descarga dependencias, Chromium y la imagen de SQL Server, si faltan.
 - **Licencia.** Los niveles con Docker usan SQL Server Developer. El script exige `ACCEPT_EULA=Y` en `.env` (lo crea `preparar-entorno.ps1`) o como variable de entorno. Si ejecutas `dotnet test` directamente, Testcontainers la acepta por ti.
 - **Opciones.** Lo que escribas después del nivel pasa a la herramienta: `unitarias --filter Historial`, `interfaz --ui`, `interfaz citas.spec.ts`.
-- **Reportes.** Quedan en `resultados/`, que Git ignora: `cobertura/index.html`, `interfaz/informe/index.html`, `api/newman.html` y `*/resultados.html`.
+- **Reportes.** Quedan en `resultados/`, que Git ignora: `cobertura/index.html`, `interfaz/informe/index.html`, `api/newman.html` y `*/resultados.html`. La cobertura de Angular queda en `frontend/coverage/`, también ignorada.
 
 **Tu base de desarrollo no se toca.** Cada nivel crea su propio SQL Server con una contraseña aleatoria y un puerto libre, y lo borra al terminar. La API de pruebas usa el puerto 5180, la interfaz el 4300 y los contenedores el 8180, así que puedes tener la aplicación abierta a la vez.
 
@@ -37,34 +37,35 @@ Cada caso se prueba en el nivel más barato que pueda detectar el fallo.
 
 | Nivel | Pruebas | Responde | No puede responder |
 |---|--:|---|---|
-| Unitarias | 93 | ¿Cada regla funciona, incluidos sus límites? | Si SQL Server hace lo que el doble imita |
-| Integración | 69 | ¿Migraciones, restricciones, permisos, bloqueo y despliegue funcionan de verdad? | Si la interfaz usa bien la API |
-| API | 32 solicitudes, 105 comprobaciones | ¿Un cliente externo puede completar un caso real? | Los casos límite |
-| Interfaz | 43 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
+| Unitarias | 95 | ¿Cada regla funciona, incluidos sus límites? | Si SQL Server hace lo que el doble imita |
+| Integración | 73 | ¿Migraciones, restricciones, permisos, bloqueo y despliegue funcionan de verdad? | Si la interfaz usa bien la API |
+| API | 34 solicitudes, 112 comprobaciones | ¿Un cliente externo puede completar un caso real? | Los casos límite |
+| Interfaz | 44 | ¿Cada rol puede hacer su trabajo en el navegador? | Por qué falló |
 | Contenedores | API e Interfaz, más 11 comprobaciones | ¿La aplicación en contenedores funciona igual? | Cómo se comportaría en la nube |
-| Angular | 24 | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? | Lo demás de la interfaz |
+| Angular | 52 | ¿Los huecos, las zonas horarias, la sesión y los errores funcionan bien? | Cómo se ven y se usan las páginas |
 
 Algunas decisiones:
 
 - **Los permisos se prueban con la lista real de rutas de la API.** Una ruta nueva sin permisos decididos hace fallar la suite.
 - **La concurrencia usa citas que se solapan y empiezan a horas distintas**, para que el índice único no oculte un fallo del bloqueo.
+- **Editar a la vez se prueba de dos formas:** cuatro solicitudes simultáneas, y una que llega tarde con datos viejos. Cada una detecta fallos distintos.
 - **No hay reintentos ni esperas fijas.** Una prueba inestable debe verse.
 - **El límite de intentos de ingreso** sigue en 10 por minuto y tiene su prueba. Solo se sube, por configuración, en la API desechable de Newman y Playwright.
 
 ## Resultados medidos
 
-Medidos el 23-12-2026 sobre `main`, con el rediseño y el despliegue en contenedores, en un portátil con Windows 11, 12 hilos y Docker Desktop.
+Medidos el 25-12-2026 sobre la rama `feat/buenas-practicas`, en un portátil con Windows 11, 12 hilos y Docker Desktop.
 
 | Nivel | Resultado | Tiempo, de principio a fin |
 |---|---|--:|
-| Unitarias | 93 de 93 | 39 s |
-| Angular | 24 de 24 | 24 s |
-| Integración | 69 de 69 | 132 s |
-| API | 105 de 105 comprobaciones | 46 s |
-| Interfaz | 43 de 43 | 75 s |
-| Contenedores | 11 de 11 comprobaciones propias, API 105 de 105 e interfaz 43 de 43 | 228 s |
+| Unitarias | 95 de 95 | 43 s |
+| Angular | 52 de 52, y ESLint sin avisos | 32 s |
+| Integración | 73 de 73 | 161 s |
+| API | 112 de 112 comprobaciones | 65 s |
+| Interfaz | 44 de 44 | 85 s |
+| Contenedores | 11 de 11 comprobaciones propias, API 112 de 112 e interfaz 44 de 44 | 721 s |
 
-La suite completa pasó entera en unos 9 minutos. Es una sola ejecución: los tiempos cambian según lo ocupado que esté el equipo. Incluyen compilar, crear cada SQL Server y, en el último nivel, construir las imágenes.
+La suite completa pasó entera en unos 19 minutos. El 23-12-2026 tardó unos 9: la diferencia está casi toda en los contenedores, que esta vez tardaron 721 s en lugar de 228. No se investigó la causa. Es una sola ejecución: los tiempos cambian según lo ocupado que esté el equipo. Incluyen compilar, crear cada SQL Server y, en el último nivel, construir las imágenes.
 
 **Estabilidad.** La primera versión de la suite, con 6 pruebas de Angular y 36 de interfaz, pasó cuatro veces seguidas, una de ellas desde un clon limpio. Sus pruebas de interfaz pasaron además cuatro repeticiones seguidas sobre la misma base (144 de 144). Esa comprobación no se ha repetido con la versión actual.
 
@@ -74,14 +75,18 @@ De la misma ejecución.
 
 | | Líneas | Ramas |
 |---|--:|--:|
-| **Servicios, solo con unitarias** (meta: 70 % de líneas) | **99,1 %** | 93,6 % |
-| Servicios, con integración | 100 % | 94,6 % |
+| **Servicios, solo con unitarias** (meta: 70 % de líneas) | **99,1 %** | 93,7 % |
+| Servicios, con integración | 100 % | 95,8 % |
 | Toda la API, solo con unitarias | 45,2 % | 48,4 % |
-| Toda la API, con integración | 98,0 % | 92,1 % |
+| Toda la API, con integración | 98,0 % | 92,6 % |
+| **Lógica de Angular** (`core`, meta: 80 % de líneas) | **81,6 %** | 88,5 % |
+| Toda la interfaz de Angular | 21,5 % | 37,2 % |
 
 Antes del despliegue, toda la API llegaba al 99,7 % de líneas con integración y al 52,4 % solo con unitarias. Bajó porque el código nuevo de despliegue se prueba sobre todo con integración.
 
-Solo se excluyen las migraciones, que genera EF Core. La suite falla si los servicios bajan del 70 %. **La interfaz de Angular no tiene cobertura medida**: Playwright recorre sus páginas principales, pero no cuenta líneas.
+Solo se excluyen las migraciones, que genera EF Core. La suite falla si los servicios bajan del 70 % o si `core` baja del 80 %.
+
+**El total de Angular es bajo y se muestra a propósito.** Mide solo Vitest. Las páginas las recorre Playwright, que no cuenta líneas, así que aquí figuran con 0 %. Ese 21,5 % no dice cuánto de la interfaz está probado, sino cuánto está probado sin navegador.
 
 ## ¿Las pruebas detectan fallos?
 
@@ -109,6 +114,8 @@ Un punto significa que ese nivel no se ejecutó con ese fallo. Los dos "No" y el
 
 Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las pruebas de Angular detectaron 7. De los otros dos, uno no cambiaba ningún resultado y el otro sí era un caso sin probar: llamaba "liberado" a un hueco que solo tocaba la cita cancelada. Se agregó esa prueba y ahora lo detecta.
 
+Con la versión del paciente y la zona horaria se introdujeron 4 más, y todos se detectaron: un desfase fijo de `-05:00` (5 pruebas de Angular), no corregir el desfase el día del cambio de hora (1), que el servicio no exija la versión (1 unitaria) y que el repositorio no la compare (1 de integración).
+
 ## Errores reales que encontró la suite
 
 | Error | Lo encontró | Corrección |
@@ -117,6 +124,7 @@ Con la interfaz de Cabida se introdujeron 9 fallos más en `huecos.ts`. Las prue
 | Con un horario desde las 8:10 se ofrecían horas que no se podían reservar | Unitaria | Los horarios exigen múltiplos de 15 minutos |
 | La cédula de un paciente repetido quedaba en los logs, dentro del error de SQL Server | Integración | Ese registro de EF Core está desactivado |
 | Con la política de seguridad de Nginx, la página cargaba sin estilos y las demás pruebas de interfaz pasaban | A mano; ahora, `carga.spec.ts` | Angular ya no incrusta ese script |
+| Con una zona horaria mal escrita, la API fallaba al arrancar con un error que no nombraba el ajuste | Integración | El mensaje dice qué ajuste corregir |
 | Una fecha del año 9999 o un bloque de horario vacío provocaban un error 500 | Integración | Responden 422 |
 
 ## GitHub Actions

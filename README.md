@@ -124,7 +124,7 @@ node scripts/pruebas.mjs todo
 | Nivel | Herramienta | Qué responde |
 |---|---|---|
 | `unitarias` | xUnit | ¿Cada regla funciona, incluidos sus límites? |
-| `frontend` | Vitest | ¿Los huecos se calculan bien y las fechas salen en hora de Guayaquil? |
+| `frontend` | ESLint y Vitest | ¿El código sigue las reglas, los huecos se calculan bien y las horas salen en la zona de la clínica? |
 | `integracion` | xUnit y Testcontainers | ¿La API, los permisos y SQL Server funcionan juntos, también con solicitudes simultáneas? |
 | `api` | Postman y Newman | ¿Un cliente externo puede usar la API? |
 | `interfaz` | Playwright y axe | ¿Cada rol puede hacer su trabajo en el navegador? |
@@ -155,5 +155,6 @@ Además, `node scripts/verificar-api.mjs` comprueba permisos y concurrencia cont
 - El token se guarda en `sessionStorage`. Una cookie `HttpOnly` protegería mejor frente a XSS.
 - No hay recuperación de contraseña, renovación del token, ni pantalla para administrar usuarios de recepción.
 - No se registra quién consulta un historial. Un sistema real lo necesita.
+- Si dos personas editan a la vez al mismo paciente, la segunda recibe un aviso. Con los datos y horarios de un médico aún gana la última.
 - Un paciente puede tener dos citas a la misma hora con médicos distintos.
 - La cédula se valida solo por longitud, no por su dígito verificador.
