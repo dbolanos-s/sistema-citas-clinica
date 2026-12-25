@@ -1,7 +1,7 @@
 // Ejecuta las pruebas. Funciona igual en Windows, en Linux y en GitHub Actions.
 //
 //   node scripts/pruebas.mjs unitarias     reglas y servicios, con xUnit y sin base de datos
-//   node scripts/pruebas.mjs frontend      funciones de Angular, con Vitest
+//   node scripts/pruebas.mjs frontend      Angular: linter, pruebas con Vitest y cobertura
 //   node scripts/pruebas.mjs integracion   API completa con un SQL Server desechable (Docker)
 //   node scripts/pruebas.mjs api           colección de Postman, con Newman (Docker)
 //   node scripts/pruebas.mjs interfaz      navegador real, con Playwright y axe (Docker)
@@ -23,6 +23,7 @@ const RESULTADOS = join(RAIZ, 'resultados');
 const PUERTO_API = 5180; // Distinto del 5080 de desarrollo.
 const IMAGEN_SQL = 'mcr.microsoft.com/mssql/server:2022-latest';
 const META_SERVICIOS = 70; // % de líneas de la capa de servicios. Es la meta de la ficha del proyecto.
+const META_CORE = 80; // % de líneas de frontend/src/app/core, donde está la lógica de Angular.
 
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 const limpiezas = []; // Lo que hay que apagar al terminar, también si se interrumpe con Ctrl+C.
@@ -230,7 +231,17 @@ const niveles = {
 
   async frontend(extra) {
     await dependencias('frontend');
-    return conNode('node_modules/@angular/cli/bin/ng.js', ['test', '--watch=false', ...extra], { cwd: join(RAIZ, 'frontend'), env: { NG_CLI_ANALYTICS: 'false' } });
+    const cwd = join(RAIZ, 'frontend');
+    console.log('Revisando el código con ESLint…');
+    await exigir(conNode('node_modules/eslint/bin/eslint.js', ['src', '--max-warnings', '0'], { cwd }), 'ESLint encontró problemas.');
+
+    const informe = join(cwd, 'coverage');
+    rmSync(informe, { recursive: true, force: true });
+    // Se incluyen todos los archivos: los que ninguna prueba abre cuentan como 0 %, en lugar de desaparecer del informe.
+    await exigir(conNode('node_modules/@angular/cli/bin/ng.js', ['test', '--watch=false', '--coverage', '--coverage-include', 'src/app/**/*.ts',
+      '--coverage-reporters', 'html', '--coverage-reporters', 'json-summary', ...extra], { cwd, env: { NG_CLI_ANALYTICS: 'false' } }), 'Fallaron las pruebas de Angular.');
+    if (extra.length > 0) return true; // Con un filtro, la cobertura no dice nada.
+    return cumpleCoberturaAngular(buscar(informe, 'coverage-summary.json'));
   },
 
   integracion(extra) {
@@ -294,9 +305,27 @@ const niveles = {
 };
 
 function buscarCobertura(nivel) {
-  const carpeta = join(RESULTADOS, nivel);
-  const archivo = existsSync(carpeta) && readdirSync(carpeta, { recursive: true }).find((f) => f.endsWith('coverage.cobertura.xml'));
+  return buscar(join(RESULTADOS, nivel), 'coverage.cobertura.xml');
+}
+
+function buscar(carpeta, nombre) {
+  const archivo = existsSync(carpeta) && readdirSync(carpeta, { recursive: true }).find((f) => f.endsWith(nombre));
   return archivo ? join(carpeta, archivo) : null;
+}
+
+/** Las páginas se prueban con Playwright, que no mide cobertura: por eso el total es bajo y la meta es solo para core. */
+function cumpleCoberturaAngular(resumen) {
+  if (!resumen) throw new Error('No se generó la cobertura de Angular.');
+  const { total, ...archivos } = JSON.parse(readFileSync(resumen, 'utf8'));
+  const core = Object.entries(archivos).filter(([ruta]) => ruta.replaceAll('\\', '/').includes('/src/app/core/')).map(([, m]) => m);
+  const porcentaje = (campo) => (100 * core.reduce((t, m) => t + m[campo].covered, 0)) / core.reduce((t, m) => t + m[campo].total, 0);
+  const lineas = porcentaje('lines');
+  console.log('\nCobertura de Angular (líneas | ramas)');
+  console.log(`  ${'Lógica (core)'.padEnd(30)} ${sinRedondear(lineas)} % | ${sinRedondear(porcentaje('branches'))} %`);
+  console.log(`  ${'Toda la interfaz'.padEnd(30)} ${sinRedondear(total.lines.pct)} % | ${sinRedondear(total.branches.pct)} %`);
+  const cumple = lineas >= META_CORE;
+  console.log(`Meta: ${META_CORE} % de líneas en core. ${cumple ? 'Se cumple.' : 'NO se cumple.'}`);
+  return cumple;
 }
 
 /** Un decimal, siempre hacia abajo: 99,97 no se informa como 100. */

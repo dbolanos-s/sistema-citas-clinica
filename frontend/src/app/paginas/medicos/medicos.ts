@@ -126,7 +126,7 @@ export class Medicos {
   }
 
   protected cargar(): void {
-    this.lista.ejecutar(async () => {
+    void this.lista.ejecutar(async () => {
       const medicos = await this.api.medicos(this.sesion.esAdministrador());
       return Promise.all(medicos.map(async (medico) => aFila(medico, await this.api.horarios(medico.id))));
     });

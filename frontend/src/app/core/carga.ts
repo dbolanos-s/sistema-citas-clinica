@@ -5,6 +5,8 @@ import { mensajeDeError } from './errores';
 /**
  * Datos + cargando + error de una consulta, como lo que devuelve useQuery en React Query.
  * Si se lanza otra consulta antes de que termine la primera, se ignora la respuesta vieja.
+ *
+ * Nunca falla: el error queda en su signal. Por eso se puede llamar con "void", sin esperarla.
  */
 export class Carga<T> {
   readonly datos = signal<T | null>(null);

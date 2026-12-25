@@ -101,7 +101,7 @@ export class Historial implements OnInit {
   });
 
   ngOnInit(): void {
-    this.cargar();
+    void this.cargar();
   }
 
   private cargar(): Promise<void> {

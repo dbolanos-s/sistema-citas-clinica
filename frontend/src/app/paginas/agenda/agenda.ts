@@ -85,7 +85,7 @@ export class Agenda implements OnDestroy {
         esHoy: fecha === hoy,
         ocupacion: total ? (ocupados / total) * 100 : 0,
         vacio: total === 0,
-detalle: this.detalleDelDia(fecha, libres, citas.length),
+        detalle: this.detalleDelDia(fecha, libres, citas.length),
       };
     });
   });
@@ -157,7 +157,7 @@ detalle: this.detalleDelDia(fecha, libres, citas.length),
 
   protected cargarEquipo(): void {
     const propio = this.sesion.usuario()?.medicoId;
-    this.equipo.ejecutar(async () => {
+    void this.equipo.ejecutar(async () => {
       const medicos = (await this.api.medicos(true)).filter((m) => !propio || m.id === propio);
       return Promise.all(medicos.map(async (medico) => ({ medico, horarios: await this.api.horarios(medico.id) })));
     });
@@ -165,7 +165,7 @@ detalle: this.detalleDelDia(fecha, libres, citas.length),
 
   protected cargarCitas(fecha = this.fecha()): void {
     const lunes = lunesDe(fecha);
-    this.semana.ejecutar(async () => ({ lunes, citas: await this.api.citas(inicioDelDia(lunes), inicioDelDia(sumarDias(lunes, 7))) }));
+    void this.semana.ejecutar(async () => ({ lunes, citas: await this.api.citas(inicioDelDia(lunes), inicioDelDia(sumarDias(lunes, 7))) }));
   }
 
   protected mover(dias: number): void {

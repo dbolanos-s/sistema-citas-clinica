@@ -105,7 +105,7 @@ export class Pacientes {
   }
 
   protected cargar(): void {
-    this.lista.ejecutar(() => this.api.pacientes(this.texto(), this.numero()));
+    void this.lista.ejecutar(() => this.api.pacientes(this.texto(), this.numero()));
   }
 
   /** Recarga también al cerrar sin guardar: si otra persona cambió al paciente, la lista ya no está al día. */

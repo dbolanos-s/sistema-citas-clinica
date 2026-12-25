@@ -76,7 +76,11 @@ export class HorarioMedico implements OnInit {
   protected readonly enviando = signal(false);
   protected readonly error = signal('');
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
+    void this.cargar();
+  }
+
+  private async cargar(): Promise<void> {
     await this.carga.ejecutar(() => this.api.horarios(this.medico().id));
     this.bloques.set(this.carga.datos() ?? []);
   }

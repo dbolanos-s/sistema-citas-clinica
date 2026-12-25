@@ -84,7 +84,7 @@ const DIAS_A_BUSCAR = 30;
                 <button type="button" class="boton-claro" [attr.aria-label]="'Adelantar a ' + c.cita.paciente" (click)="elegir(c)">Adelantar</button>
               </li>
             } @empty {
-              <li class="ayuda">Ninguna cita de este médico en los próximos ${DIAS_A_BUSCAR} días cabe en este hueco.</li>
+              <li class="ayuda">Ninguna cita de este médico en los próximos {{ diasABuscar }} días cabe en este hueco.</li>
             }
           </ul>
         }
@@ -117,6 +117,7 @@ export class PanelHueco implements OnInit {
   readonly reservar = output<void>();
   readonly adelantada = output<void>();
 
+  protected readonly diasABuscar = DIAS_A_BUSCAR;
   protected readonly hora = hora;
   protected readonly diaCorto = diaCorto;
   protected readonly diaLargo = diaLargo;
@@ -138,7 +139,7 @@ export class PanelHueco implements OnInit {
 
   private buscar(): void {
     const siguiente = sumarDias(fechaIso(this.hueco().inicio), 1);
-    this.candidatas.ejecutar(async () =>
+    void this.candidatas.ejecutar(async () =>
       citasQueCaben(this.hueco(), await this.api.citas(inicioDelDia(siguiente), inicioDelDia(sumarDias(siguiente, DIAS_A_BUSCAR)))),
     );
   }
@@ -149,7 +150,7 @@ export class PanelHueco implements OnInit {
     this.inicio.set(this.inicios()[0]);
     this.elegida.set(candidata);
     this.paciente.datos.set(null); // Que no se vea el teléfono de otra persona mientras carga.
-    this.paciente.ejecutar(() => this.api.paciente(candidata.cita.pacienteId));
+    void this.paciente.ejecutar(() => this.api.paciente(candidata.cita.pacienteId));
   }
 
   protected async adelantar(evento: Event): Promise<void> {

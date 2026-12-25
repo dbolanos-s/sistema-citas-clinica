@@ -51,7 +51,7 @@ export class SesionService {
     sessionStorage.removeItem(CLAVE);
     this.sesion.set(null);
     this.mensaje.set(mensaje);
-    this.router.navigateByUrl('/ingresar');
+    void this.router.navigateByUrl('/ingresar');
   }
 }
 

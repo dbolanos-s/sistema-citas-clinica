@@ -52,7 +52,7 @@ export class FormularioCita implements OnInit {
       this.medicoId();
       this.fecha();
       this.duracion();
-      untracked(() => this.cargarEspacios());
+      untracked(() => void this.cargarEspacios());
     });
   }
 
@@ -70,8 +70,8 @@ export class FormularioCita implements OnInit {
         this.medicoId.set(hueco.medicoId);
         this.duracion.set(Math.min(30, hueco.minutos));
       }
-      this.medicos.ejecutar(() => this.api.medicos());
-      this.buscarPacientes('');
+      void this.medicos.ejecutar(() => this.api.medicos());
+      void this.buscarPacientes('');
     }
   }
 
@@ -125,7 +125,7 @@ export class FormularioCita implements OnInit {
     } catch (e) {
       // Puede que otra persona haya tomado ese espacio: se muestra el motivo y se actualiza la lista.
       this.error.set(mensajeDeError(e));
-      this.cargarEspacios();
+      void this.cargarEspacios();
     } finally {
       this.enviando.set(false);
     }
